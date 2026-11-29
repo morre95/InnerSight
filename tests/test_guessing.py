@@ -11,6 +11,7 @@ from innersight.guessing import (
     NO_ANSWER_PHRASE,
     NO_CARD_PHRASE,
     READY_PHRASE,
+    REVEAL_FIRST_PHRASE,
     SESSION_FINISHED_PHRASE,
     GuessingSession,
     GuessOutcome,
@@ -140,23 +141,31 @@ def test_logs_the_card_the_model_read_and_how_sure_it_was() -> None:
     assert locked_round == GuessRound(RED_SEVEN.face, 0.8, GuessOutcome.MISS)
 
 
-def test_says_an_answer_without_counting_it_while_no_card_is_read() -> None:
+def test_asks_for_a_card_when_an_answer_is_given_before_one_is_held_up() -> None:
     session, spoken = start_session()
 
     session.give_answer(GuessOutcome.RANK_RIGHT)
-    hold_up(session, RED_SEVEN)
 
-    assert spoken[0] == "rank right"
+    assert spoken == [NO_CARD_PHRASE]
     assert session.answer is None
 
 
-def test_says_an_answer_without_counting_it_before_the_card_is_read_aloud() -> None:
+def test_does_not_keep_an_answer_given_before_a_card_was_held_up() -> None:
+    session, _ = start_session()
+    session.give_answer(GuessOutcome.RANK_RIGHT)
+
+    reveal(session, RED_SEVEN)
+
+    assert session.answer is None
+
+
+def test_asks_to_reveal_the_card_when_it_is_answered_before_it_is_read_aloud() -> None:
     session, spoken = start_session()
     hold_up(session, RED_SEVEN)
 
     session.give_answer(GuessOutcome.RANK_RIGHT)
 
-    assert spoken[-1] == "rank right"
+    assert spoken == [CARD_READY_PHRASE, REVEAL_FIRST_PHRASE]
     assert session.answer is None
 
 

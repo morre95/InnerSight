@@ -125,7 +125,9 @@ injected `say` callback and no I/O. A round starts when the front of a card sett
 player must be able to guess with the card in place, so the voice only says "Card ready" and
 the name is held back until the player asks for it. `advance` is the one control for that: the
 first call reads the card aloud, the next locks in. Answers count only after the card is read
-aloud; the player gives any number, the last one counts. While a round is open, another
+aloud; before that an answer is not spoken, and the player is told to hold up a card or to reveal the
+one that is ready.
+The player gives any number of answers, the last one counts. While a round is open, another
 reading replaces its card only if it settles within `CORRECTION_SECONDS` of the first reading
 and the detector is surer of it. Before the card is read aloud that happens without a word;
 after, it is spoken and drops the answer given so far. Otherwise other cards that come into

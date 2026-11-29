@@ -157,7 +157,8 @@ seeing the screen:
 2. Guess, then press `SPACE`. The voice reads the card. If the detector reads another card and
    is surer of it within 5 seconds of the first reading, for instance when you hold the card
    closer, the voice says "Correction" and the new card, and you answer again. Before the card
-   is read aloud, such a reading replaces it without a word.
+   is read aloud, such a reading replaces it without a word, and an arrow key only gets
+   "Reveal the card first". With no card held up, it gets "Hold up a card first".
 3. Answer with the arrow keys. The voice says what each key means, so you can press several;
    the last one counts.
 

@@ -20,6 +20,7 @@ from innersight.guessing import (
     NO_ANSWER_PHRASE,
     NO_CARD_PHRASE,
     READY_PHRASE,
+    REVEAL_FIRST_PHRASE,
     SESSION_FINISHED_PHRASE,
     GuessOutcome,
 )
@@ -39,6 +40,7 @@ def phrases() -> list[str]:
         NEXT_CARD_PHRASE,
         NO_ANSWER_PHRASE,
         NO_CARD_PHRASE,
+        REVEAL_FIRST_PHRASE,
         CORRECTION_PHRASE,
         TOO_CLOSE_PHRASE,
         SESSION_FINISHED_PHRASE,

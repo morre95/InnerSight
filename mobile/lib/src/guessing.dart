@@ -15,6 +15,9 @@ const String nextCardPhrase = 'Locked in. Next card';
 const String lastCardPhrase = 'Locked in. Last card';
 const String noCardPhrase = 'Hold up a card first';
 const String noAnswerPhrase = 'Answer first';
+
+/// Said when an answer is given to a card that has not been read aloud yet.
+const String revealFirstPhrase = 'Reveal the card first';
 const String sessionFinishedPhrase = 'Session finished';
 
 /// Said before the name of the card when the reading of a round is corrected.
@@ -202,14 +205,20 @@ class GuessingSession {
 
   /// Says the outcome, and makes it the answer of the round being played.
   ///
-  /// Until the card of a round is read aloud it is only said, so the player
-  /// can learn the swipes by ear, and cannot answer a card they have not
-  /// heard.
+  /// Only a card that was read aloud can be answered. Without one the outcome
+  /// is not said; the player is told to hold up a card, or to reveal the one
+  /// that is ready.
   void giveAnswer(GuessOutcome outcome) {
-    say(outcome.phrase);
-    if (_isRevealed) {
-      _answer = outcome;
+    if (_card == null) {
+      say(noCardPhrase);
+      return;
     }
+    if (!_isRevealed) {
+      say(revealFirstPhrase);
+      return;
+    }
+    say(outcome.phrase);
+    _answer = outcome;
   }
 
   /// Takes the round one step on; returns the round if that ended it, and

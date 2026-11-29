@@ -24,6 +24,8 @@ NEXT_CARD_PHRASE = "Locked in. Next card"
 LAST_CARD_PHRASE = "Locked in. Last card"
 NO_CARD_PHRASE = "Hold up a card first"
 NO_ANSWER_PHRASE = "Answer first"
+# Said when an answer is given to a card that has not been read aloud yet.
+REVEAL_FIRST_PHRASE = "Reveal the card first"
 SESSION_FINISHED_PHRASE = "Session finished"
 # Said before the name of the card when the reading of a round is corrected.
 CORRECTION_PHRASE = "Correction"
@@ -174,12 +176,17 @@ class GuessingSession:
     def give_answer(self, outcome: GuessOutcome) -> None:
         """Say the outcome, and make it the answer of the round being played.
 
-        Until the card of a round is read aloud it is only said, so the player can learn the
-        controls by ear, and cannot answer a card they have not heard.
+        Only a card that was read aloud can be answered. Without one the outcome is not
+        said; the player is told to hold up a card, or to reveal the one that is ready.
         """
+        if self._card is None:
+            self._say(NO_CARD_PHRASE)
+            return
+        if not self._is_revealed:
+            self._say(REVEAL_FIRST_PHRASE)
+            return
         self._say(outcome)
-        if self._is_revealed:
-            self._answer = outcome
+        self._answer = outcome
 
     def advance(self) -> GuessRound | None:
         """Take the round one step on; return the round if that ended it, and None otherwise.

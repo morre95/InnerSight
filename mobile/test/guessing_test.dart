@@ -178,24 +178,32 @@ void main() {
       expect(lockedRound.confidence, 0.8);
     });
 
-    test('says an answer without counting it while no card is read', () {
+    test('asks for a card when an answer is given before one is held up', () {
       final session = startSession();
 
       session.giveAnswer(GuessOutcome.rankRight);
-      _holdUp(session, _redSeven);
 
-      expect(spoken.first, 'rank right');
+      expect(spoken, [noCardPhrase]);
       expect(session.answer, isNull);
     });
 
-    test('says an answer without counting it before the card is read '
+    test('does not keep an answer given before a card was held up', () {
+      final session = startSession();
+      session.giveAnswer(GuessOutcome.rankRight);
+
+      _reveal(session, _redSeven);
+
+      expect(session.answer, isNull);
+    });
+
+    test('asks to reveal the card when it is answered before it is read '
         'aloud', () {
       final session = startSession();
       _holdUp(session, _redSeven);
 
       session.giveAnswer(GuessOutcome.rankRight);
 
-      expect(spoken.last, 'rank right');
+      expect(spoken, [cardReadyPhrase, revealFirstPhrase]);
       expect(session.answer, isNull);
     });
 
