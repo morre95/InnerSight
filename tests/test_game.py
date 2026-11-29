@@ -7,7 +7,7 @@ from fakes import BLACK_FRAME, ScriptedWindow
 
 from innersight.announcement import STABLE_FRAME_COUNT
 from innersight.cards import Box, Detection
-from innersight.game import LOCK_IN_KEY, RoundFrame, play_guessing_game
+from innersight.game import ADVANCE_KEY, RoundFrame, play_guessing_game
 from innersight.guess_log import GuessLog
 from innersight.guessing import GuessingSession, GuessOutcome
 from innersight.live_view import DOWN_KEYS, LEFT_KEYS, QUIT_KEY, RIGHT_KEYS, UP_KEYS
@@ -54,7 +54,7 @@ def test_scores_a_round_with_each_arrow_key(tmp_path: Path) -> None:
     keys = [
         key
         for arrow in (UP, LEFT, RIGHT, DOWN)
-        for key in (*frames_until_settled, arrow, LOCK_IN_KEY, *frames_until_settled)
+        for key in (*frames_until_settled, ADVANCE_KEY, arrow, ADVANCE_KEY, *frames_until_settled)
     ]
 
     session = play(tmp_path, 4, CardUntilTakenAway(), *keys)
@@ -68,13 +68,15 @@ def test_scores_a_round_with_each_arrow_key(tmp_path: Path) -> None:
 
 
 def test_counts_the_last_arrow_key_pressed_before_locking_in(tmp_path: Path) -> None:
-    session = play(tmp_path, 1, CardInEveryFrame(), *CARD_SETTLES, DOWN, LEFT, UP, LOCK_IN_KEY)
+    session = play(
+        tmp_path, 1, CardInEveryFrame(), *CARD_SETTLES, ADVANCE_KEY, DOWN, LEFT, UP, ADVANCE_KEY
+    )
 
     assert outcomes(session) == [GuessOutcome.BOTH_RIGHT]
 
 
 def test_stops_when_the_chosen_number_of_cards_is_played(tmp_path: Path) -> None:
-    window = ScriptedWindow(*CARD_SETTLES, UP, LOCK_IN_KEY, NO_KEY)
+    window = ScriptedWindow(*CARD_SETTLES, ADVANCE_KEY, UP, ADVANCE_KEY, NO_KEY)
     session = GuessingSession(1, say=lambda phrase: None)
     guess_log = GuessLog(tmp_path / "guesses.csv", datetime(2026, 11, 25))
 
@@ -82,17 +84,17 @@ def test_stops_when_the_chosen_number_of_cards_is_played(tmp_path: Path) -> None
         itertools.repeat(BLACK_FRAME), window, CardInEveryFrame(), session, guess_log
     )
 
-    assert window.frames_shown == STABLE_FRAME_COUNT + 2
+    assert window.frames_shown == STABLE_FRAME_COUNT + 3
 
 
 def test_keeps_the_rounds_played_when_the_player_quits_early(tmp_path: Path) -> None:
-    session = play(tmp_path, 5, CardInEveryFrame(), *CARD_SETTLES, UP, LOCK_IN_KEY)
+    session = play(tmp_path, 5, CardInEveryFrame(), *CARD_SETTLES, ADVANCE_KEY, UP, ADVANCE_KEY)
 
     assert outcomes(session) == [GuessOutcome.BOTH_RIGHT]
 
 
 def test_logs_every_round_as_it_is_locked_in(tmp_path: Path) -> None:
-    play(tmp_path, 5, CardInEveryFrame(), *CARD_SETTLES, UP, LOCK_IN_KEY)
+    play(tmp_path, 5, CardInEveryFrame(), *CARD_SETTLES, ADVANCE_KEY, UP, ADVANCE_KEY)
 
     log_lines = (tmp_path / "guesses.csv").read_text().splitlines()
     assert log_lines[1:] == ["2026-11-25T00:00:00,1,wild,0.900,both right"]
@@ -101,7 +103,7 @@ def test_logs_every_round_as_it_is_locked_in(tmp_path: Path) -> None:
 def play_one_round_on(tmp_path: Path, frame: np.ndarray) -> list[RoundFrame]:
     session = GuessingSession(1, say=lambda phrase: None)
     guess_log = GuessLog(tmp_path / "guesses.csv", datetime(2026, 11, 25))
-    window = ScriptedWindow(*CARD_SETTLES, UP, LOCK_IN_KEY)
+    window = ScriptedWindow(*CARD_SETTLES, ADVANCE_KEY, UP, ADVANCE_KEY)
     return play_guessing_game(
         itertools.repeat(frame), window, CardInEveryFrame(), session, guess_log
     )
@@ -130,7 +132,7 @@ def test_cuts_the_picture_of_a_round_from_its_frame(tmp_path: Path) -> None:
 def test_returns_no_frame_of_a_card_that_was_not_locked_in(tmp_path: Path) -> None:
     session = GuessingSession(2, say=lambda phrase: None)
     guess_log = GuessLog(tmp_path / "guesses.csv", datetime(2026, 11, 25))
-    window = ScriptedWindow(*CARD_SETTLES, UP, QUIT_KEY)
+    window = ScriptedWindow(*CARD_SETTLES, ADVANCE_KEY, UP, QUIT_KEY)
 
     round_frames = play_guessing_game(
         itertools.repeat(BLACK_FRAME), window, CardInEveryFrame(), session, guess_log

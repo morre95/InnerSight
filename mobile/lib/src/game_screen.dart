@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'buzzer.dart';
 import 'card_camera_view.dart';
 import 'card_overlay.dart';
 import 'card_picture.dart';
@@ -34,7 +35,7 @@ GuessOutcome? swipeOutcome(Offset swipe) {
 }
 
 /// The guessing game accepts swipes and arrow keys for answers, and a
-/// double-tap or Space to lock them in.
+/// double-tap or Space to have the card read aloud and then to lock in.
 class GameScreen extends StatefulWidget {
   const GameScreen({
     super.key,
@@ -97,6 +98,7 @@ class _GameScreenState extends State<GameScreen> {
     _session = GuessingSession(
       cardCount: widget.cardCount,
       say: _say,
+      buzz: (side) => unawaited(buzzFor(side)),
       spokenRanks: widget.config.spokenRanks,
       speaksResult: widget.speaksResult,
     );
@@ -150,23 +152,23 @@ class _GameScreenState extends State<GameScreen> {
       LogicalKeyboardKey.arrowDown => GuessOutcome.miss,
       _ => null,
     };
-    final isLockIn = event.logicalKey == LogicalKeyboardKey.space;
-    if (outcome == null && !isLockIn) return KeyEventResult.ignored;
+    final isAdvance = event.logicalKey == LogicalKeyboardKey.space;
+    if (outcome == null && !isAdvance) return KeyEventResult.ignored;
 
     if (event is KeyDownEvent) {
       if (outcome != null) {
         _giveAnswer(outcome);
       } else {
-        _lockIn();
+        _advance();
       }
     }
     // Consume game keys, including repeats, so the browser doesn't scroll.
     return KeyEventResult.handled;
   }
 
-  void _lockIn() {
+  void _advance() {
     setState(() {
-      final lockedRound = _session.lockIn();
+      final lockedRound = _session.advance();
       if (lockedRound != null) {
         // A round is only locked after its card was read, so it has a picture.
         _pictures.add(_picture!);
@@ -220,7 +222,7 @@ class _GameScreenState extends State<GameScreen> {
             onPanStart: (_) => _swipe = Offset.zero,
             onPanUpdate: (details) => _swipe += details.delta,
             onPanEnd: _onSwipeEnd,
-            onDoubleTap: _lockIn,
+            onDoubleTap: _advance,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -255,11 +257,18 @@ class _GameScreenState extends State<GameScreen> {
   Widget _buildRoundBanner(GuessingSession session) {
     final card = session.card;
     final roundNumber = session.rounds.length + 1;
+    // Until the card is read aloud, the banner does not tell which it is.
+    final revealedCard = session.isRevealed ? card : null;
     final cardText = card == null
         ? 'Hold up a card'
-        : '${card.label} (${(card.detection.confidence * 100).round()}% sure)';
+        : revealedCard == null
+        ? 'Card ready'
+        : '${revealedCard.label} '
+              '(${(revealedCard.detection.confidence * 100).round()}% sure)';
     return OverlayPanel(
-      borderColor: card != null ? outlineColorFor(card.color) : Colors.white24,
+      borderColor: revealedCard != null
+          ? outlineColorFor(revealedCard.color)
+          : Colors.white24,
       child: Row(
         children: [
           Expanded(
@@ -310,10 +319,10 @@ class _GameScreenState extends State<GameScreen> {
         kIsWeb
             ? 'Arrow keys or swipes\n'
                   '↑ Both right   ← Color right   → Rank right   ↓ Miss\n'
-                  'Space or double-tap to lock in'
+                  'Space or double-tap: hear the card, then lock in'
             : 'Swipe up: both right   left: color right\n'
                   'Swipe right: rank right   down: miss\n'
-                  'Double-tap: lock in the answer',
+                  'Double-tap: hear the card, then lock in',
         textAlign: TextAlign.center,
         style: TextStyle(color: Colors.white70, fontSize: 13),
       ),

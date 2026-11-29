@@ -12,6 +12,8 @@ from pocket_tts import TTSModel
 from innersight.announcement import TOO_CLOSE_PHRASE, spoken_name
 from innersight.cards import CARD_BACK, DECK
 from innersight.guessing import (
+    BACK_SIDE_PHRASE,
+    CARD_READY_PHRASE,
     CORRECTION_PHRASE,
     LAST_CARD_PHRASE,
     NEXT_CARD_PHRASE,
@@ -31,6 +33,8 @@ MAX_CARD_COUNT = 50
 def phrases() -> list[str]:
     prompts = (
         READY_PHRASE,
+        CARD_READY_PHRASE,
+        BACK_SIDE_PHRASE,
         LAST_CARD_PHRASE,
         NEXT_CARD_PHRASE,
         NO_ANSWER_PHRASE,

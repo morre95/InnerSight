@@ -151,11 +151,14 @@ uv run innersight game --cards 10
 `--cards` is how many cards the session has. Everything is spoken, so you can play without
 seeing the screen:
 
-1. Guess, then hold the card up to the camera. The voice reads it. If the card is too big to
-   fit in the picture, the voice adds "Too close"; move it back a little. If the detector reads
-   another card and is surer of it within 5 seconds, for instance when you hold the card
-   closer, the voice says "Correction" and the new card, and you answer again.
-2. Answer with the arrow keys. The voice says what each key means, so you can press several;
+1. Hold the card up to the camera. The voice says "Card ready" when it sees the front, without
+   saying which card it is. If you hold up the back, it says "Back side. Turn the card". If the
+   card is too big to fit in the picture, the voice adds "Too close"; move it back a little.
+2. Guess, then press `SPACE`. The voice reads the card. If the detector reads another card and
+   is surer of it within 5 seconds of the first reading, for instance when you hold the card
+   closer, the voice says "Correction" and the new card, and you answer again. Before the card
+   is read aloud, such a reading replaces it without a word.
+3. Answer with the arrow keys. The voice says what each key means, so you can press several;
    the last one counts.
 
    | Key   | Answer      |
@@ -165,7 +168,7 @@ seeing the screen:
    | Right | rank right  |
    | Down  | miss        |
 
-3. Press `SPACE` to lock in the answer, then take the card away and hold up the next one.
+4. Press `SPACE` again to lock in the answer, then take the card away and hold up the next one.
    The voice says "Next card", or "Last card" when one card is left.
 
 After the last card the voice says "Session finished" and a result board shows the count of
@@ -214,7 +217,9 @@ trained on; `--dataset` chooses another. `--limit` is how many are fetched at mo
 out.
 
 In the phone app, choose the number of cards and press Start game. Swipe up, left, right or
-down for the same answers as the arrow keys, and double-tap to lock in. Its result board shows
+down for the same answers as the arrow keys, and double-tap where the desktop has `SPACE`: once
+to hear the card, and again to lock in. The phone also buzzes when a card settles in view, once
+for the front and twice for the back. Its result board shows
 the same pictures of the cards. To have the voice say the counts, turn on "Say the result when a
 game is finished" under Advanced.
 

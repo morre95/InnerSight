@@ -238,11 +238,25 @@ void main() {
       expect(platform.openCameras.values, ['back']);
     });
 
+    testWidgets('does not show which card is held up before Space has it '
+        'read aloud', (tester) async {
+      await openGame(tester, [_frontCamera]);
+      await holdUpRedSeven(tester);
+
+      expect(find.text('Card ready'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+
+      expect(find.textContaining('red 7'), findsOneWidget);
+    });
+
     testWidgets('arrow keys answer and Space locks in the round', (
       tester,
     ) async {
       await openGame(tester, [_frontCamera]);
       await holdUpRedSeven(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
 
       const answers = [
         (LogicalKeyboardKey.arrowUp, 'both right'),
@@ -269,6 +283,7 @@ void main() {
       final uploader = _RememberingUploader();
       await openGame(tester, [_frontCamera], cardCount: 1, uploader: uploader);
       await holdUpRedSeven(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
@@ -287,6 +302,7 @@ void main() {
     testWidgets('offers to send no round when not collecting', (tester) async {
       await openGame(tester, [_frontCamera], cardCount: 1);
       await holdUpRedSeven(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();

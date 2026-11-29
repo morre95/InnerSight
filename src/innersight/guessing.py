@@ -14,6 +14,12 @@ from innersight.announcement import (
 from innersight.cards import CARD_BACK, Card, CardFace
 
 READY_PHRASE = "The machine is ready"
+# Said when the front of a card has settled in view. The name of the card is not said until
+# the player asks for it, so they can guess with the card already in place.
+CARD_READY_PHRASE = "Card ready"
+# Said for the back of a card, in place of its name: the player cannot see which side they
+# hold up.
+BACK_SIDE_PHRASE = "Back side. Turn the card"
 NEXT_CARD_PHRASE = "Locked in. Next card"
 LAST_CARD_PHRASE = "Locked in. Last card"
 NO_CARD_PHRASE = "Hold up a card first"
@@ -48,8 +54,9 @@ class GuessRound:
 class GuessingSession:
     """Runs the rounds of one game and speaks every step, so it can be played blindfolded.
 
-    A round starts when a card settles in view and is read aloud. The player then answers as
-    often as they like; the last answer counts once they lock it in.
+    A round starts when the front of a card settles in view. The voice only says that the card
+    is ready, and the player guesses. They then have the card read aloud, answer as often as
+    they like, and lock in; the last answer counts.
 
     `clock` gives the time in seconds; only the difference between two readings is used.
     With `speaks_result` the count of every answer is said when the session ends; without it
@@ -70,6 +77,7 @@ class GuessingSession:
         self._watcher = CardWatcher()
         self._card: Card | None = None
         self._round_started_at = 0.0
+        self._is_revealed = False
         self._answer: GuessOutcome | None = None
         self._rounds: list[GuessRound] = []
         say(READY_PHRASE)
@@ -85,6 +93,11 @@ class GuessingSession:
         return self._card
 
     @property
+    def is_revealed(self) -> bool:
+        """Whether the card of the round being played has been read aloud."""
+        return self._is_revealed
+
+    @property
     def answer(self) -> GuessOutcome | None:
         """The latest answer in the round being played."""
         return self._answer
@@ -97,7 +110,8 @@ class GuessingSession:
         """Take in the cards recognized in one frame; return the card of the round if it changed.
 
         A card that settles in view while no round is being played starts the next round.
-        The back of a card is read aloud but starts no round, as there is nothing to guess.
+        The player is told that it is ready, not which card it is. The back of a card starts
+        no round, as there is nothing to guess; the player is told to turn the card.
         While a round is being played, a surer reading may correct its card for a short time.
         On every frame that neither starts a round nor corrects its card, None is returned.
 
@@ -108,12 +122,18 @@ class GuessingSession:
             return None
         round_card, phrase = self._take_in(sighting.settled_card)
         if sighting.is_too_close_warning_due:
-            # Without a new name to say, the name of the card being played is said again.
-            name = spoken_name(self._card.face) if self._card else None
-            phrase = with_too_close_warning(phrase or name)
+            # With nothing new to say, what was last said of the card being played is said
+            # again.
+            phrase = with_too_close_warning(phrase or self._phrase_for_round())
         if phrase is not None:
             self._say(phrase)
         return round_card
+
+    def _phrase_for_round(self) -> str | None:
+        """What tells the player where the round being played stands; None between rounds."""
+        if self._card is None:
+            return None
+        return spoken_name(self._card.face) if self._is_revealed else CARD_READY_PHRASE
 
     def _take_in(self, settled_card: Card | None) -> tuple[Card | None, str | None]:
         """Let a card that settled start or correct a round.
@@ -124,18 +144,19 @@ class GuessingSession:
             return None, None
         if self._card is not None:
             return self._correct_card(self._card, settled_card)
-        name = spoken_name(settled_card.face)
         if settled_card.face == CARD_BACK:
-            return None, name
+            return None, BACK_SIDE_PHRASE
         self._card = settled_card
         self._round_started_at = self._clock()
-        return settled_card, name
+        return settled_card, CARD_READY_PHRASE
 
     def _correct_card(self, card: Card, settled_card: Card) -> tuple[Card | None, str | None]:
         """Replace the card of the round with another reading that the model is surer of.
 
-        A card misread at a distance is often read right once it is held closer. The answer
-        given so far is dropped, as it was an answer to the card that was read first.
+        A card misread at a distance is often read right once it is held closer. Before the
+        card is read aloud nothing is said, as the player has not heard the first reading.
+        After that the new card is said, and the answer given so far is dropped, as it was an
+        answer to the card that was read first.
         Returns the new card of the round and what to say, or neither if the reading is not
         taken.
         """
@@ -145,29 +166,45 @@ class GuessingSession:
         if not (is_other_card and is_surer and is_in_time):
             return None, None
         self._card = settled_card
+        if not self._is_revealed:
+            return settled_card, None
         self._answer = None
         return settled_card, f"{CORRECTION_PHRASE}. {spoken_name(settled_card.face)}"
 
     def give_answer(self, outcome: GuessOutcome) -> None:
         """Say the outcome, and make it the answer of the round being played.
 
-        Between rounds it is only said, so the player can learn the controls by ear.
+        Until the card of a round is read aloud it is only said, so the player can learn the
+        controls by ear, and cannot answer a card they have not heard.
         """
         self._say(outcome)
-        if self._card is not None:
+        if self._is_revealed:
             self._answer = outcome
 
-    def lock_in(self) -> GuessRound | None:
-        """End the round with its latest answer; return the round, or None if it is not over."""
+    def advance(self) -> GuessRound | None:
+        """Take the round one step on; return the round if that ended it, and None otherwise.
+
+        The first step reads the card aloud. The next one locks in the latest answer, which
+        ends the round. One control does both, so a blindfolded player has one to find.
+        """
         if self._card is None:
             self._say(NO_CARD_PHRASE)
             return None
+        if not self._is_revealed:
+            self._is_revealed = True
+            self._say(spoken_name(self._card.face))
+            return None
+        return self._lock_in(self._card)
+
+    def _lock_in(self, card: Card) -> GuessRound | None:
+        """End the round with its latest answer; return the round, or None without an answer."""
         if self._answer is None:
             self._say(NO_ANSWER_PHRASE)
             return None
-        locked_round = GuessRound(self._card.face, self._card.detection.confidence, self._answer)
+        locked_round = GuessRound(card.face, card.detection.confidence, self._answer)
         self._rounds.append(locked_round)
         self._card = None
+        self._is_revealed = False
         self._answer = None
         self._say(self._phrase_after_locking_in())
         return locked_round

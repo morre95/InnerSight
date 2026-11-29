@@ -47,18 +47,25 @@ void _holdUp(GuessingSession session, RecognizedCard card) {
   }
 }
 
+/// Holds up [card] until it settles, and has it read aloud.
+void _reveal(GuessingSession session, RecognizedCard card) {
+  _holdUp(session, card);
+  session.advance();
+}
+
 void _playRound(
   GuessingSession session,
   RecognizedCard card,
   GuessOutcome outcome,
 ) {
-  _holdUp(session, card);
+  _reveal(session, card);
   session.giveAnswer(outcome);
-  session.lockIn();
+  session.advance();
 }
 
 void main() {
   late List<String> spoken;
+  late List<CardSide> buzzed;
 
   /// The time of a clock that stands still until a test moves it.
   late DateTime now;
@@ -68,6 +75,7 @@ void main() {
     final session = GuessingSession(
       cardCount: cardCount,
       say: spoken.add,
+      buzz: buzzed.add,
       speaksResult: speaksResult,
       now: () => now,
     );
@@ -77,6 +85,7 @@ void main() {
 
   setUp(() {
     spoken = [];
+    buzzed = [];
     now = DateTime(2026, 11, 25);
   });
 
@@ -87,33 +96,83 @@ void main() {
       expect(spoken, [readyPhrase]);
     });
 
-    test('reads a card aloud once it has settled in view', () {
+    test('says that a card is ready without its name once it has settled in '
+        'view', () {
       final session = startSession();
 
       _holdUp(session, _redSeven);
 
-      expect(spoken, ['red seven']);
+      expect(spoken, [cardReadyPhrase]);
+      expect(session.isRevealed, isFalse);
+    });
+
+    test('reads the card aloud when the player takes the round one step '
+        'on', () {
+      final session = startSession();
+      _holdUp(session, _redSeven);
+
+      final lockedRound = session.advance();
+
+      expect(lockedRound, isNull);
+      expect(spoken, [cardReadyPhrase, 'red seven']);
+      expect(session.isRevealed, isTrue);
+    });
+
+    test('does not read the card of the next round aloud before it is asked '
+        'for', () {
+      final session = startSession(cardCount: 3);
+      _playRound(session, _redSeven, GuessOutcome.miss);
+
+      _holdUp(session, _blueSkip);
+
+      expect(spoken.last, cardReadyPhrase);
+      expect(session.isRevealed, isFalse);
+    });
+
+    test('buzzes for the front of a card that starts a round', () {
+      final session = startSession();
+
+      _holdUp(session, _redSeven);
+
+      expect(buzzed, [CardSide.front]);
+    });
+
+    test('buzzes for the back of a card', () {
+      final session = startSession();
+
+      _holdUp(session, _cardBack);
+
+      expect(buzzed, [CardSide.back]);
+    });
+
+    test('does not buzz again when the card of the round is corrected', () {
+      final session = startSession();
+      _holdUp(session, _redSeven);
+
+      _holdUp(session, _blueSkip);
+
+      expect(buzzed, [CardSide.front]);
     });
 
     test('counts only the last answer given before locking in', () {
       final session = startSession();
-      _holdUp(session, _redSeven);
+      _reveal(session, _redSeven);
 
       session.giveAnswer(GuessOutcome.miss);
       session.giveAnswer(GuessOutcome.colorRight);
       session.giveAnswer(GuessOutcome.bothRight);
-      session.lockIn();
+      session.advance();
 
-      expect(spoken.sublist(1, 4), ['miss', 'color right', 'both right']);
+      expect(spoken.sublist(2, 5), ['miss', 'color right', 'both right']);
       expect(session.rounds.single.outcome, GuessOutcome.bothRight);
     });
 
     test('logs the card the model read and how sure it was', () {
       final session = startSession();
-      _holdUp(session, _redSeven);
+      _reveal(session, _redSeven);
       session.giveAnswer(GuessOutcome.miss);
 
-      final lockedRound = session.lockIn()!;
+      final lockedRound = session.advance()!;
 
       expect(lockedRound.face, _redSeven.face);
       expect(lockedRound.confidence, 0.8);
@@ -129,18 +188,29 @@ void main() {
       expect(session.answer, isNull);
     });
 
+    test('says an answer without counting it before the card is read '
+        'aloud', () {
+      final session = startSession();
+      _holdUp(session, _redSeven);
+
+      session.giveAnswer(GuessOutcome.rankRight);
+
+      expect(spoken.last, 'rank right');
+      expect(session.answer, isNull);
+    });
+
     test('does not lock in before a card is read', () {
       final session = startSession();
 
-      expect(session.lockIn(), isNull);
+      expect(session.advance(), isNull);
       expect(spoken, [noCardPhrase]);
     });
 
     test('does not lock in before an answer is given', () {
       final session = startSession();
-      _holdUp(session, _redSeven);
+      _reveal(session, _redSeven);
 
-      expect(session.lockIn(), isNull);
+      expect(session.advance(), isNull);
       expect(spoken.last, noAnswerPhrase);
     });
 
@@ -185,14 +255,24 @@ void main() {
       expect(roundCard, isNull);
     });
 
-    test('corrects the card of the round when a surer reading settles', () {
+    test('corrects a card not yet read aloud without a word', () {
       final session = startSession();
       _holdUp(session, _redSeven);
 
       _holdUp(session, _blueSkip);
 
       expect(session.card, _blueSkip);
-      expect(spoken, ['red seven', 'Correction. blue skip']);
+      expect(spoken, [cardReadyPhrase]);
+    });
+
+    test('says the correction of a card that was read aloud', () {
+      final session = startSession();
+      _reveal(session, _redSeven);
+
+      _holdUp(session, _blueSkip);
+
+      expect(session.card, _blueSkip);
+      expect(spoken, [cardReadyPhrase, 'red seven', 'Correction. blue skip']);
     });
 
     test('reports the corrected card on the frame it settles', () {
@@ -209,7 +289,7 @@ void main() {
 
     test('drops the answer given to a card that is corrected', () {
       final session = startSession();
-      _holdUp(session, _redSeven);
+      _reveal(session, _redSeven);
       session.giveAnswer(GuessOutcome.bothRight);
 
       _holdUp(session, _blueSkip);
@@ -224,7 +304,7 @@ void main() {
       _holdUp(session, _unsureGreenTwo);
 
       expect(session.card, _redSeven);
-      expect(spoken, ['red seven']);
+      expect(spoken, [cardReadyPhrase]);
     });
 
     test('corrects the card until the time for corrections is up', () {
@@ -245,7 +325,7 @@ void main() {
       _holdUp(session, _blueSkip);
 
       expect(session.card, _redSeven);
-      expect(spoken, ['red seven']);
+      expect(spoken, [cardReadyPhrase]);
     });
 
     test('does not correct a card to the back of a card', () {
@@ -255,7 +335,7 @@ void main() {
       _holdUp(session, _cardBack);
 
       expect(session.card, _redSeven);
-      expect(spoken, ['red seven']);
+      expect(spoken, [cardReadyPhrase]);
     });
 
     test('starts a round with a card held too close and says so', () {
@@ -264,12 +344,24 @@ void main() {
       _holdUp(session, _redSevenTooClose);
 
       expect(session.card, _redSevenTooClose);
-      expect(spoken, ['red seven. Too close']);
+      expect(spoken, ['Card ready. Too close']);
+    });
+
+    test('does not name a card not yet read aloud when it is moved too '
+        'close', () {
+      final session = startSession();
+      _holdUp(session, _redSeven);
+
+      for (var i = 0; i < stableFrameCount; i++) {
+        session.observe([_redSevenTooClose]);
+      }
+
+      expect(spoken, [cardReadyPhrase, 'Card ready. Too close']);
     });
 
     test('says the card of the round again when it is moved too close', () {
       final session = startSession();
-      _holdUp(session, _redSeven);
+      _reveal(session, _redSeven);
       session.giveAnswer(GuessOutcome.colorRight);
       spoken.clear();
 
@@ -305,12 +397,13 @@ void main() {
       expect(spoken.last, lastCardPhrase);
     });
 
-    test('reads the back of a card aloud without starting a round', () {
+    test('asks to turn a card held with its back to the camera and starts no '
+        'round', () {
       final session = startSession();
 
       _holdUp(session, _cardBack);
 
-      expect(spoken, ['card back']);
+      expect(spoken, [backSidePhrase]);
       expect(session.card, isNull);
     });
 

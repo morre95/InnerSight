@@ -121,17 +121,27 @@ tuned for their own camera and differ on purpose. Both remove the tint of the li
 ### Guessing game
 
 `GuessingSession` (`guessing.py` / `guessing.dart`) is the whole game as a state machine with an
-injected `say` callback and no I/O. A round starts when a card settles in view; the player gives
-any number of answers, the last one counts when they lock in. While a round is open, another
+injected `say` callback and no I/O. A round starts when the front of a card settles in view. The
+player must be able to guess with the card in place, so the voice only says "Card ready" and
+the name is held back until the player asks for it. `advance` is the one control for that: the
+first call reads the card aloud, the next locks in. Answers count only after the card is read
+aloud; the player gives any number, the last one counts. While a round is open, another
 reading replaces its card only if it settles within `CORRECTION_SECONDS` of the first reading
-and the detector is surer of it; that drops the answer given so far. Otherwise other cards that
-come into view are ignored. The back of a card is spoken but starts no round. The session takes
-its clock as a parameter, so tests control the time. The player is blindfolded, so every state
-change must be spoken.
+and the detector is surer of it. Before the card is read aloud that happens without a word;
+after, it is spoken and drops the answer given so far. Otherwise other cards that come into
+view are ignored. The back of a card starts no round; the player is told to turn the card.
+Nothing said before the card is read aloud may name it, the "Too close" warning included. The
+session takes its clock as a parameter, so tests control the time. The player is blindfolded,
+so every state change must be spoken.
+
+The Dart session also takes a `buzz` callback and gives it the side that settled
+(`buzzer.dart`: one buzz for the front, two for the back). The Python session has none, as a
+desktop cannot be felt.
 
 The input layers are thin: `game.py` maps arrow keys and `SPACE` to the session and appends each
 locked round to a CSV through `GuessLog`; `game_screen.dart` maps swipes (`swipeOutcome`) and a
-double-tap. The phone has no file log; its result board shows the same data.
+double-tap. The banner of both hides the card until it is read aloud; the outline drawn on the
+preview still shows its name. The phone has no file log; its result board shows the same data.
 
 The session holds no images. `observe` returns the card of the round when it starts or is
 corrected; the input layer keeps the frame that card was read in for every locked round. On

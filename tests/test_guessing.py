@@ -3,6 +3,8 @@ from dataclasses import replace
 from innersight.announcement import STABLE_FRAME_COUNT
 from innersight.cards import BACK_RANK, Box, Card, CardColor, Detection
 from innersight.guessing import (
+    BACK_SIDE_PHRASE,
+    CARD_READY_PHRASE,
     CORRECTION_SECONDS,
     LAST_CARD_PHRASE,
     NEXT_CARD_PHRASE,
@@ -57,10 +59,16 @@ def hold_up(session: GuessingSession, card: Card) -> None:
             session.observe(cards)
 
 
-def play_round(session: GuessingSession, card: Card, outcome: GuessOutcome) -> None:
+def reveal(session: GuessingSession, card: Card) -> None:
+    """Hold up the card until it settles, and have it read aloud."""
     hold_up(session, card)
+    session.advance()
+
+
+def play_round(session: GuessingSession, card: Card, outcome: GuessOutcome) -> None:
+    reveal(session, card)
     session.give_answer(outcome)
-    session.lock_in()
+    session.advance()
 
 
 def test_says_the_machine_is_ready_when_the_session_starts() -> None:
@@ -71,17 +79,39 @@ def test_says_the_machine_is_ready_when_the_session_starts() -> None:
     assert spoken == [READY_PHRASE]
 
 
-def test_reads_a_card_aloud_once_it_has_settled_in_view() -> None:
+def test_says_that_a_card_is_ready_without_its_name_once_it_has_settled_in_view() -> None:
     session, spoken = start_session()
 
     hold_up(session, RED_SEVEN)
 
-    assert spoken == ["red seven"]
+    assert spoken == [CARD_READY_PHRASE]
+    assert not session.is_revealed
+
+
+def test_reads_the_card_aloud_when_the_player_takes_the_round_one_step_on() -> None:
+    session, spoken = start_session()
+    hold_up(session, RED_SEVEN)
+
+    locked_round = session.advance()
+
+    assert locked_round is None
+    assert spoken == [CARD_READY_PHRASE, "red seven"]
+    assert session.is_revealed
+
+
+def test_does_not_read_the_card_of_the_next_round_aloud_before_it_is_asked_for() -> None:
+    session, spoken = start_session(card_count=3)
+    play_round(session, RED_SEVEN, GuessOutcome.MISS)
+
+    hold_up(session, BLUE_SKIP)
+
+    assert spoken[-1] == CARD_READY_PHRASE
+    assert not session.is_revealed
 
 
 def test_says_which_answer_was_given() -> None:
     session, spoken = start_session()
-    hold_up(session, RED_SEVEN)
+    reveal(session, RED_SEVEN)
 
     session.give_answer(GuessOutcome.COLOR_RIGHT)
 
@@ -90,22 +120,22 @@ def test_says_which_answer_was_given() -> None:
 
 def test_counts_only_the_last_answer_given_before_locking_in() -> None:
     session, _ = start_session()
-    hold_up(session, RED_SEVEN)
+    reveal(session, RED_SEVEN)
 
     session.give_answer(GuessOutcome.MISS)
     session.give_answer(GuessOutcome.COLOR_RIGHT)
     session.give_answer(GuessOutcome.BOTH_RIGHT)
-    session.lock_in()
+    session.advance()
 
     assert [played_round.outcome for played_round in session.rounds] == [GuessOutcome.BOTH_RIGHT]
 
 
 def test_logs_the_card_the_model_read_and_how_sure_it_was() -> None:
     session, _ = start_session()
-    hold_up(session, RED_SEVEN)
+    reveal(session, RED_SEVEN)
     session.give_answer(GuessOutcome.MISS)
 
-    locked_round = session.lock_in()
+    locked_round = session.advance()
 
     assert locked_round == GuessRound(RED_SEVEN.face, 0.8, GuessOutcome.MISS)
 
@@ -120,10 +150,20 @@ def test_says_an_answer_without_counting_it_while_no_card_is_read() -> None:
     assert session.answer is None
 
 
+def test_says_an_answer_without_counting_it_before_the_card_is_read_aloud() -> None:
+    session, spoken = start_session()
+    hold_up(session, RED_SEVEN)
+
+    session.give_answer(GuessOutcome.RANK_RIGHT)
+
+    assert spoken[-1] == "rank right"
+    assert session.answer is None
+
+
 def test_does_not_lock_in_before_a_card_is_read() -> None:
     session, spoken = start_session()
 
-    locked_round = session.lock_in()
+    locked_round = session.advance()
 
     assert locked_round is None
     assert spoken == [NO_CARD_PHRASE]
@@ -131,9 +171,9 @@ def test_does_not_lock_in_before_a_card_is_read() -> None:
 
 def test_does_not_lock_in_before_an_answer_is_given() -> None:
     session, spoken = start_session()
-    hold_up(session, RED_SEVEN)
+    reveal(session, RED_SEVEN)
 
-    locked_round = session.lock_in()
+    locked_round = session.advance()
 
     assert locked_round is None
     assert spoken[-1] == NO_ANSWER_PHRASE
@@ -166,14 +206,24 @@ def test_reports_the_card_that_starts_a_round_on_the_frame_it_settles() -> None:
     assert round_card == RED_SEVEN
 
 
-def test_corrects_the_card_of_the_round_when_a_surer_reading_settles() -> None:
+def test_corrects_a_card_not_yet_read_aloud_without_a_word() -> None:
     session, spoken = start_session()
     hold_up(session, RED_SEVEN)
 
     hold_up(session, BLUE_SKIP)
 
     assert session.card == BLUE_SKIP
-    assert spoken == ["red seven", "Correction. blue skip"]
+    assert spoken == [CARD_READY_PHRASE]
+
+
+def test_says_the_correction_of_a_card_that_was_read_aloud() -> None:
+    session, spoken = start_session()
+    reveal(session, RED_SEVEN)
+
+    hold_up(session, BLUE_SKIP)
+
+    assert session.card == BLUE_SKIP
+    assert spoken == [CARD_READY_PHRASE, "red seven", "Correction. blue skip"]
 
 
 def test_reports_the_corrected_card_on_the_frame_it_settles() -> None:
@@ -189,7 +239,7 @@ def test_reports_the_corrected_card_on_the_frame_it_settles() -> None:
 
 def test_drops_the_answer_given_to_a_card_that_is_corrected() -> None:
     session, _ = start_session()
-    hold_up(session, RED_SEVEN)
+    reveal(session, RED_SEVEN)
     session.give_answer(GuessOutcome.BOTH_RIGHT)
 
     hold_up(session, BLUE_SKIP)
@@ -204,7 +254,7 @@ def test_keeps_the_card_of_the_round_when_the_other_reading_is_less_sure() -> No
     hold_up(session, UNSURE_GREEN_TWO)
 
     assert session.card == RED_SEVEN
-    assert spoken == ["red seven"]
+    assert spoken == [CARD_READY_PHRASE]
 
 
 def test_corrects_the_card_until_the_time_for_corrections_is_up() -> None:
@@ -227,7 +277,7 @@ def test_keeps_the_card_of_the_round_once_the_time_for_corrections_is_up() -> No
     hold_up(session, BLUE_SKIP)
 
     assert session.card == RED_SEVEN
-    assert spoken == ["red seven"]
+    assert spoken == [CARD_READY_PHRASE]
 
 
 def test_does_not_correct_a_card_to_the_back_of_a_card() -> None:
@@ -237,7 +287,7 @@ def test_does_not_correct_a_card_to_the_back_of_a_card() -> None:
     hold_up(session, CARD_BACK)
 
     assert session.card == RED_SEVEN
-    assert spoken == ["red seven"]
+    assert spoken == [CARD_READY_PHRASE]
 
 
 def test_reads_the_same_card_again_as_the_next_round_after_it_was_taken_away() -> None:
@@ -259,12 +309,12 @@ def test_does_not_start_the_next_round_with_the_card_still_in_view() -> None:
     assert session.card is None
 
 
-def test_reads_the_back_of_a_card_aloud_without_starting_a_round() -> None:
+def test_asks_to_turn_a_card_held_with_its_back_to_the_camera_and_starts_no_round() -> None:
     session, spoken = start_session()
 
     hold_up(session, CARD_BACK)
 
-    assert spoken == ["card back"]
+    assert spoken == [BACK_SIDE_PHRASE]
     assert session.card is None
 
 
@@ -338,22 +388,32 @@ def test_starts_a_round_with_a_card_held_too_close_and_says_so() -> None:
     hold_up(session, RED_SEVEN_TOO_CLOSE)
 
     assert session.card == RED_SEVEN_TOO_CLOSE
-    assert spoken == ["red seven. Too close"]
+    assert spoken == ["Card ready. Too close"]
 
 
-def test_says_the_card_of_the_round_again_when_it_is_moved_too_close() -> None:
+def test_does_not_name_a_card_not_yet_read_aloud_when_it_is_moved_too_close() -> None:
     session, spoken = start_session()
     hold_up(session, RED_SEVEN)
 
     for _ in range(STABLE_FRAME_COUNT):
         session.observe([RED_SEVEN_TOO_CLOSE])
 
-    assert spoken == ["red seven", "red seven. Too close"]
+    assert spoken == [CARD_READY_PHRASE, "Card ready. Too close"]
+
+
+def test_says_the_card_of_the_round_again_when_it_is_moved_too_close() -> None:
+    session, spoken = start_session()
+    reveal(session, RED_SEVEN)
+
+    for _ in range(STABLE_FRAME_COUNT):
+        session.observe([RED_SEVEN_TOO_CLOSE])
+
+    assert spoken[-1] == "red seven. Too close"
 
 
 def test_keeps_the_answer_when_the_card_is_moved_too_close() -> None:
     session, _ = start_session()
-    hold_up(session, RED_SEVEN)
+    reveal(session, RED_SEVEN)
     session.give_answer(GuessOutcome.COLOR_RIGHT)
 
     for _ in range(STABLE_FRAME_COUNT):

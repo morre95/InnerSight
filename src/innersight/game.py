@@ -13,7 +13,7 @@ from innersight.guessing import GuessingSession, GuessOutcome
 from innersight.live_view import DOWN_KEYS, LEFT_KEYS, QUIT_KEY, RIGHT_KEYS, UP_KEYS
 from innersight.recognition import CardDetector, crop_box, recognize_cards
 
-LOCK_IN_KEY = ord(" ")
+ADVANCE_KEY = ord(" ")
 
 KEY_OUTCOMES: dict[int, GuessOutcome] = {
     **dict.fromkeys(UP_KEYS, GuessOutcome.BOTH_RIGHT),
@@ -22,7 +22,7 @@ KEY_OUTCOMES: dict[int, GuessOutcome] = {
     **dict.fromkeys(DOWN_KEYS, GuessOutcome.MISS),
 }
 
-CONTROLS_LINE = "Arrows: answer   SPACE: lock in   Q: quit"
+CONTROLS_LINE = "SPACE: read the card, lock in   Arrows: answer   Q: quit"
 
 
 @dataclass(frozen=True, eq=False)
@@ -63,8 +63,8 @@ def play_guessing_game(
             break
         if key in KEY_OUTCOMES:
             session.give_answer(KEY_OUTCOMES[key])
-        elif key == LOCK_IN_KEY:
-            locked_round = session.lock_in()
+        elif key == ADVANCE_KEY:
+            locked_round = session.advance()
             if locked_round is not None:
                 guess_log.append(len(session.rounds), locked_round)
                 round_frames.append(round_frame)
@@ -75,11 +75,12 @@ def play_guessing_game(
 
 def _describe_round(session: GuessingSession) -> tuple[str, ...]:
     card = session.card
-    card_line = (
-        "Hold up a card"
-        if card is None
-        else f"Card: {card.label} ({card.detection.confidence:.0%} sure)"
-    )
+    if card is None:
+        card_line = "Hold up a card"
+    elif not session.is_revealed:
+        card_line = "Card ready"
+    else:
+        card_line = f"Card: {card.label} ({card.detection.confidence:.0%} sure)"
     return (
         f"Card {len(session.rounds) + 1} of {session.card_count}",
         card_line,

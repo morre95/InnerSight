@@ -2,6 +2,15 @@ import 'announcer.dart';
 import 'cards.dart';
 
 const String readyPhrase = 'The machine is ready';
+
+/// Said when the front of a card has settled in view. The name of the card is
+/// not said until the player asks for it, so they can guess with the card
+/// already in place.
+const String cardReadyPhrase = 'Card ready';
+
+/// Said for the back of a card, in place of its name: the player cannot see
+/// which side they hold up.
+const String backSidePhrase = 'Back side. Turn the card';
 const String nextCardPhrase = 'Locked in. Next card';
 const String lastCardPhrase = 'Locked in. Last card';
 const String noCardPhrase = 'Hold up a card first';
@@ -15,6 +24,9 @@ const String correctionPhrase = 'Correction';
 /// After that, another card in view is taken for the next card held up too
 /// early, and is ignored.
 const Duration correctionTime = Duration(seconds: 5);
+
+/// The side of a card that settled in view while no round was being played.
+enum CardSide { front, back }
 
 /// How a guess turned out. [phrase] is what the voice says for it.
 enum GuessOutcome {
@@ -44,9 +56,13 @@ class GuessRound {
 /// Runs the rounds of one game and speaks every step, so it can be played
 /// blindfolded.
 ///
-/// A round starts when a card settles in view and is read aloud. The player
-/// then answers as often as they like; the last answer counts once they lock
-/// it in. Direct port of `GuessingSession` in `src/innersight/guessing.py`.
+/// A round starts when the front of a card settles in view. The voice only
+/// says that the card is ready, and the player guesses. They then have the
+/// card read aloud, answer as often as they like, and lock in; the last
+/// answer counts. Direct port of `GuessingSession` in
+/// `src/innersight/guessing.py`, but for [buzz]: a phone can be felt, so the
+/// side that settled is also given to it, to tell the sides apart without a
+/// word.
 ///
 /// [now] gives the current time; it is the clock of the device by default.
 /// With [speaksResult] the count of every answer is said when the session
@@ -55,6 +71,7 @@ class GuessingSession {
   GuessingSession({
     required this.cardCount,
     required this.say,
+    this.buzz = _doNotBuzz,
     this.spokenRanks = defaultSpokenRanks,
     this.speaksResult = false,
     DateTime Function()? now,
@@ -64,6 +81,7 @@ class GuessingSession {
 
   final int cardCount;
   final void Function(String phrase) say;
+  final void Function(CardSide side) buzz;
   final Map<String, String> spokenRanks;
   final bool speaksResult;
   final DateTime Function() _now;
@@ -72,6 +90,7 @@ class GuessingSession {
   final List<GuessRound> _rounds = [];
   RecognizedCard? _card;
   DateTime? _roundStartedAt;
+  bool _isRevealed = false;
   GuessOutcome? _answer;
 
   /// The rounds that are locked in, in the order they were played.
@@ -79,6 +98,9 @@ class GuessingSession {
 
   /// The card of the round being played, or null while waiting for a card.
   RecognizedCard? get card => _card;
+
+  /// Whether the card of the round being played has been read aloud.
+  bool get isRevealed => _isRevealed;
 
   /// The latest answer in the round being played.
   GuessOutcome? get answer => _answer;
@@ -89,10 +111,11 @@ class GuessingSession {
   /// round if it changed.
   ///
   /// A card that settles in view while no round is being played starts the
-  /// next round. The back of a card is read aloud but starts no round. While
-  /// a round is being played, a surer reading may correct its card for a
-  /// short time. On every frame that neither starts a round nor corrects its
-  /// card, null is returned.
+  /// next round. The player is told that it is ready, not which card it is.
+  /// The back of a card starts no round; the player is told to turn the
+  /// card. While a round is being played, a surer reading may correct its
+  /// card for a short time. On every frame that neither starts a round nor
+  /// corrects its card, null is returned.
   ///
   /// A card held too close to the camera is still read, and the player is
   /// told to move it.
@@ -103,11 +126,9 @@ class GuessingSession {
     }
     var (roundCard, phrase) = _takeIn(sighting.settledCard);
     if (sighting.isTooCloseWarningDue) {
-      // Without a new name to say, the name of the card being played is said
-      // again.
-      final card = _card;
-      final name = card == null ? null : _spokenName(card);
-      phrase = withTooCloseWarning(phrase ?? name);
+      // With nothing new to say, what was last said of the card being played
+      // is said again.
+      phrase = withTooCloseWarning(phrase ?? _phraseForRound());
     }
     if (phrase != null) {
       say(phrase);
@@ -117,6 +138,16 @@ class GuessingSession {
 
   String _spokenName(RecognizedCard card) =>
       spokenName(card.face, spokenRanks: spokenRanks);
+
+  /// What tells the player where the round being played stands; null between
+  /// rounds.
+  String? _phraseForRound() {
+    final card = _card;
+    if (card == null) {
+      return null;
+    }
+    return _isRevealed ? _spokenName(card) : cardReadyPhrase;
+  }
 
   /// Lets a card that settled start or correct a round.
   ///
@@ -130,22 +161,25 @@ class GuessingSession {
     if (card != null) {
       return _correctCard(card, settledCard);
     }
-    final name = _spokenName(settledCard);
     if (settledCard.color == CardColor.back) {
-      return (null, name);
+      buzz(CardSide.back);
+      return (null, backSidePhrase);
     }
     _card = settledCard;
     _roundStartedAt = _now();
-    return (settledCard, name);
+    buzz(CardSide.front);
+    return (settledCard, cardReadyPhrase);
   }
 
   /// Replaces the card of the round with another reading that the model is
   /// surer of.
   ///
   /// A card misread at a distance is often read right once it is held closer.
-  /// The answer given so far is dropped, as it was an answer to the card that
-  /// was read first. Returns the new card of the round and what to say, or
-  /// neither if the reading is not taken.
+  /// Before the card is read aloud nothing is said, as the player has not
+  /// heard the first reading. After that the new card is said, and the answer
+  /// given so far is dropped, as it was an answer to the card that was read
+  /// first. Returns the new card of the round and what to say, or neither if
+  /// the reading is not taken.
   (RecognizedCard?, String?) _correctCard(
     RecognizedCard card,
     RecognizedCard settledCard,
@@ -159,30 +193,49 @@ class GuessingSession {
       return (null, null);
     }
     _card = settledCard;
+    if (!_isRevealed) {
+      return (settledCard, null);
+    }
     _answer = null;
     return (settledCard, '$correctionPhrase. ${_spokenName(settledCard)}');
   }
 
   /// Says the outcome, and makes it the answer of the round being played.
   ///
-  /// Between rounds it is only said, so the player can learn the swipes by ear.
+  /// Until the card of a round is read aloud it is only said, so the player
+  /// can learn the swipes by ear, and cannot answer a card they have not
+  /// heard.
   void giveAnswer(GuessOutcome outcome) {
     say(outcome.phrase);
-    if (_card != null) {
+    if (_isRevealed) {
       _answer = outcome;
     }
   }
 
-  /// Ends the round with its latest answer.
+  /// Takes the round one step on; returns the round if that ended it, and
+  /// null otherwise.
   ///
-  /// Returns the round, or null if there is no card or no answer yet.
-  GuessRound? lockIn() {
+  /// The first step reads the card aloud. The next one locks in the latest
+  /// answer, which ends the round. One gesture does both, so a blindfolded
+  /// player has one to learn.
+  GuessRound? advance() {
     final card = _card;
-    final answer = _answer;
     if (card == null) {
       say(noCardPhrase);
       return null;
     }
+    if (!_isRevealed) {
+      _isRevealed = true;
+      say(_spokenName(card));
+      return null;
+    }
+    return _lockIn(card);
+  }
+
+  /// Ends the round with its latest answer; returns the round, or null
+  /// without an answer.
+  GuessRound? _lockIn(RecognizedCard card) {
+    final answer = _answer;
     if (answer == null) {
       say(noAnswerPhrase);
       return null;
@@ -194,6 +247,7 @@ class GuessingSession {
     );
     _rounds.add(lockedRound);
     _card = null;
+    _isRevealed = false;
     _answer = null;
     say(_phraseAfterLockingIn());
     return lockedRound;
@@ -207,6 +261,8 @@ class GuessingSession {
     return cardsLeft == 1 ? lastCardPhrase : nextCardPhrase;
   }
 }
+
+void _doNotBuzz(CardSide side) {}
 
 /// How many rounds ended with each outcome, with every outcome present.
 Map<GuessOutcome, int> countOutcomes(List<GuessRound> rounds) {
