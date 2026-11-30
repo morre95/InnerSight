@@ -92,17 +92,31 @@ class Detection:
     box: Box
 
 
+class CardMove(StrEnum):
+    """The way a card has to be moved to come wholly into the view of the camera.
+
+    It is the way the player holding the card feels it. The value is what the voice says.
+    """
+
+    LEFT = "Move left"
+    RIGHT = "Move right"
+    UP = "Move up"
+    DOWN = "Move down"
+
+
 @dataclass(frozen=True)
 class Card:
     """A detected card together with its color.
 
     A card is too close when it does not fit in the view of the camera. It can often still be
-    read, but any closer and the detector loses it.
+    read, but any closer and the detector loses it. A card has a needed move when it is cut
+    off at one edge of the view.
     """
 
     detection: Detection
     color: CardColor
     is_too_close: bool = False
+    needed_move: CardMove | None = None
 
     @property
     def face(self) -> CardFace:

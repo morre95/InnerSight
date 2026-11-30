@@ -154,6 +154,8 @@ seeing the screen:
 1. Hold the card up to the camera. The voice says "Card ready" when it sees the front, without
    saying which card it is. If you hold up the back, it says "Back side. Turn the card". If the
    card is too big to fit in the picture, the voice adds "Too close"; move it back a little.
+   If the card sticks out of the picture and cannot be read, the voice says which way to move
+   it, such as "Move left".
 2. Guess, then press `SPACE`. The voice reads the card. If the detector reads another card and
    is surer of it within 5 seconds of the first reading, for instance when you hold the card
    closer, the voice says "Correction" and the new card, and you answer again. Before the card

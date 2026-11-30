@@ -3,7 +3,16 @@ from dataclasses import replace
 import pytest
 
 from innersight.announcement import SPOKEN_RANKS, STABLE_FRAME_COUNT, CardAnnouncer, spoken_name
-from innersight.cards import CARD_BACK, RANKS, Box, Card, CardColor, CardFace, Detection
+from innersight.cards import (
+    CARD_BACK,
+    RANKS,
+    Box,
+    Card,
+    CardColor,
+    CardFace,
+    CardMove,
+    Detection,
+)
 
 NO_CARDS: list[Card] = []
 
@@ -16,6 +25,9 @@ RED_SEVEN = make_card(CardColor.RED, "7")
 BLUE_SKIP = make_card(CardColor.BLUE, "skip")
 UNREADABLE_SEVEN = make_card(CardColor.UNKNOWN, "7")
 RED_SEVEN_TOO_CLOSE = replace(RED_SEVEN, is_too_close=True)
+RED_SEVEN_CUT_OFF = replace(RED_SEVEN, needed_move=CardMove.LEFT)
+BLUE_SKIP_CUT_OFF = replace(BLUE_SKIP, needed_move=CardMove.LEFT)
+UNREADABLE_CUT_OFF = replace(UNREADABLE_SEVEN, needed_move=CardMove.LEFT)
 
 
 def make_announcer() -> tuple[CardAnnouncer, list[str]]:
@@ -206,3 +218,74 @@ def test_warns_without_a_name_when_the_card_too_close_could_not_be_read() -> Non
     show(announcer, [unreadable_and_too_close], STABLE_FRAME_COUNT)
 
     assert spoken == ["Too close"]
+
+
+def test_says_only_the_card_when_it_can_be_told_though_it_is_cut_off_at_an_edge() -> None:
+    announcer, spoken = make_announcer()
+
+    show(announcer, [RED_SEVEN_CUT_OFF], STABLE_FRAME_COUNT * 5)
+
+    assert spoken == ["red seven"]
+
+
+def test_says_nothing_when_a_card_that_was_told_drifts_to_an_edge() -> None:
+    announcer, spoken = make_announcer()
+    show(announcer, [RED_SEVEN], STABLE_FRAME_COUNT)
+
+    show(announcer, [RED_SEVEN_CUT_OFF], STABLE_FRAME_COUNT * 5)
+
+    assert spoken == ["red seven"]
+
+
+def test_says_the_move_when_the_card_cut_off_cannot_be_read() -> None:
+    announcer, spoken = make_announcer()
+
+    show(announcer, [UNREADABLE_CUT_OFF], STABLE_FRAME_COUNT)
+
+    assert spoken == ["Move left"]
+
+
+def test_says_the_move_when_the_card_cut_off_is_read_as_another_card_in_every_frame() -> None:
+    announcer, spoken = make_announcer()
+
+    for frame_number in range(STABLE_FRAME_COUNT):
+        announcer.observe([RED_SEVEN_CUT_OFF if frame_number % 2 == 0 else BLUE_SKIP_CUT_OFF])
+
+    assert spoken == ["Move left"]
+
+
+def test_says_the_move_once_while_the_card_stays_cut_off_then_the_card_in_view() -> None:
+    announcer, spoken = make_announcer()
+
+    show(announcer, [UNREADABLE_CUT_OFF], STABLE_FRAME_COUNT * 5)
+    show(announcer, [RED_SEVEN], STABLE_FRAME_COUNT)
+
+    assert spoken == ["Move left", "red seven"]
+
+
+def test_says_the_new_move_when_the_card_is_cut_off_at_another_edge() -> None:
+    announcer, spoken = make_announcer()
+    show(announcer, [UNREADABLE_CUT_OFF], STABLE_FRAME_COUNT)
+
+    show(announcer, [replace(UNREADABLE_CUT_OFF, needed_move=CardMove.DOWN)], STABLE_FRAME_COUNT)
+
+    assert spoken == ["Move left", "Move down"]
+
+
+def test_says_the_card_again_with_the_move_when_it_can_no_longer_be_read_at_an_edge() -> None:
+    announcer, spoken = make_announcer()
+    show(announcer, [RED_SEVEN], STABLE_FRAME_COUNT)
+
+    show(announcer, [UNREADABLE_CUT_OFF], STABLE_FRAME_COUNT)
+
+    assert spoken == ["red seven", "red seven. Move left"]
+
+
+def test_does_not_say_the_move_of_a_card_unreadable_at_an_edge_for_a_moment() -> None:
+    announcer, spoken = make_announcer()
+    show(announcer, [RED_SEVEN], STABLE_FRAME_COUNT)
+
+    show(announcer, [UNREADABLE_CUT_OFF], STABLE_FRAME_COUNT - 1)
+    show(announcer, [RED_SEVEN], STABLE_FRAME_COUNT)
+
+    assert spoken == ["red seven"]

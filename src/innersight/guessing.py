@@ -9,7 +9,7 @@ from enum import StrEnum
 from innersight.announcement import (
     CardWatcher,
     spoken_name,
-    with_too_close_warning,
+    with_warning,
 )
 from innersight.cards import CARD_BACK, Card, CardFace
 
@@ -118,15 +118,17 @@ class GuessingSession:
         On every frame that neither starts a round nor corrects its card, None is returned.
 
         A card held too close to the camera is still read, and the player is told to move it.
+        So are they when a card cut off at an edge of the view cannot be told.
         """
         sighting = self._watcher.observe(cards)
         if self.is_finished:
             return None
         round_card, phrase = self._take_in(sighting.settled_card)
-        if sighting.is_too_close_warning_due:
+        warning = sighting.holding_warning
+        if warning is not None:
             # With nothing new to say, what was last said of the card being played is said
             # again.
-            phrase = with_too_close_warning(phrase or self._phrase_for_round())
+            phrase = with_warning(phrase or self._phrase_for_round(), warning)
         if phrase is not None:
             self._say(phrase)
         return round_card

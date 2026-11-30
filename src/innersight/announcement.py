@@ -3,7 +3,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from innersight.cards import Card, CardColor, CardFace
+from innersight.cards import Card, CardColor, CardFace, CardMove
 
 # How many frames in a row a card must be in view, or gone, before the announcer reacts.
 # It keeps a flickering detection from being announced, and a brief dropout from being
@@ -83,17 +83,31 @@ class CardSighting:
     is_too_close_warning_due: bool
     """True in the frame a card has settled too close to the camera."""
 
+    move_due: CardMove | None
+    """The move a card has settled in need of in this frame, or None in every other frame."""
+
+    @property
+    def holding_warning(self) -> str | None:
+        """What to tell the player about how the card is held; None with nothing to tell.
+
+        A card too close has no needed move, so the two never come in the same frame.
+        """
+        return TOO_CLOSE_PHRASE if self.is_too_close_warning_due else self.move_due
+
 
 class CardWatcher:
     """Follows the card held up to the camera from frame to frame.
 
     It reports a card once when it settles in view, and again only after a change. It tells
-    once when a card is held too close to the camera, and again only after it was not.
+    once when a card is held too close to the camera, and again only after it was not. The
+    same goes for the move a card cut off at an edge of the view needs, but only while the
+    card cannot be told.
     """
 
     def __init__(self) -> None:
         self._face = SettlingValue[CardFace | None](None)
         self._is_too_close = SettlingValue(False)
+        self._needed_move = SettlingValue[CardMove | None](None)
 
     @property
     def settled(self) -> CardFace | None:
@@ -102,7 +116,10 @@ class CardWatcher:
 
     def observe(self, cards: Sequence[Card]) -> CardSighting:
         """Take in the cards recognized in one frame. With several, the surest one counts."""
-        return CardSighting(self._settle_card(cards), self._settle_too_close(cards))
+        settled_card = self._settle_card(cards)
+        return CardSighting(
+            settled_card, self._settle_too_close(cards), self._settle_needed_move(cards)
+        )
 
     def _settle_card(self, cards: Sequence[Card]) -> Card | None:
         """Return the card on the frame it settles in view, and None on every other frame.
@@ -128,20 +145,41 @@ class CardWatcher:
         is_too_close = card is not None and card.is_too_close
         return self._is_too_close.observe(is_too_close) and is_too_close
 
+    def _settle_needed_move(self, cards: Sequence[Card]) -> CardMove | None:
+        """Return the move on the frame a card has settled in need of it.
 
-def with_too_close_warning(phrase: str | None) -> str:
-    """Add the warning that the card is too close to what is said, if anything is.
+        The move is there to get a card read. So a card that is told all the same needs
+        none, however it is held. One whose color cannot be read, or whose reading changes
+        from frame to frame, does; so as with a card too close, the surest of all the cards
+        counts, readable or not.
+
+        Must be called after _settle_card has taken in the same frame.
+        """
+        card = max(cards, key=_confidence, default=None)
+        needed_move = None if card is None or self._is_told(cards) else card.needed_move
+        return needed_move if self._needed_move.observe(needed_move) else None
+
+    def _is_told(self, cards: Sequence[Card]) -> bool:
+        """Whether the frame shows the card that has settled in view."""
+        readable_cards = [card for card in cards if card.color != CardColor.UNKNOWN]
+        card = max(readable_cards, key=_confidence, default=None)
+        return card is not None and card.face == self._face.settled
+
+
+def with_warning(phrase: str | None, warning: str) -> str:
+    """Add a warning about how the card is held to what is said, if anything is.
 
     A new phrase cuts off the one being spoken. So when the warning comes while the name of
     the card is spoken, it has to say the name again, or the player never hears it.
     """
-    return TOO_CLOSE_PHRASE if phrase is None else f"{phrase}. {TOO_CLOSE_PHRASE}"
+    return warning if phrase is None else f"{phrase}. {warning}"
 
 
 class CardAnnouncer:
     """Says a card's name once when it settles in view, and again only after a change.
 
-    It also says when the card is held too close to the camera.
+    It also says when the card is held too close to the camera, and which way to move a card
+    cut off at an edge of the view that it cannot tell.
     """
 
     def __init__(self, say: Callable[[str], None]) -> None:
@@ -151,9 +189,10 @@ class CardAnnouncer:
     def observe(self, cards: Sequence[Card]) -> None:
         """Take in the cards recognized in one frame. With several, the surest one counts."""
         sighting = self._watcher.observe(cards)
-        if sighting.is_too_close_warning_due:
+        warning = sighting.holding_warning
+        if warning is not None:
             face = self._watcher.settled
-            self._say(with_too_close_warning(spoken_name(face) if face else None))
+            self._say(with_warning(spoken_name(face) if face else None, warning))
         elif sighting.settled_card is not None:
             self._say(spoken_name(sighting.settled_card.face))
 
