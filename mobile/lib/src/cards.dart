@@ -234,8 +234,7 @@ enum CardMove {
 /// A card [isTooClose] when it does not fit in the view of the camera. It can
 /// often still be read, but any closer and the detector loses it.
 ///
-/// A card has a [neededMove] when it is cut off at one edge of the view. The
-/// Python side has no such hint yet.
+/// A card has a [neededMove] when it is cut off at one edge of the view.
 class RecognizedCard {
   const RecognizedCard({
     required this.detection,

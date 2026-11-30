@@ -65,8 +65,7 @@ class GuessRound {
 /// answer counts. Direct port of `GuessingSession` in
 /// `src/innersight/guessing.py`, but for [buzz]: a phone can be felt, so the
 /// side that settled is also given to it, to tell the sides apart without a
-/// word. The move a card cut off at an edge needs is not on the Python side
-/// yet either.
+/// word.
 ///
 /// [now] gives the current time; it is the clock of the device by default.
 /// With [speaksResult] the count of every answer is said when the session

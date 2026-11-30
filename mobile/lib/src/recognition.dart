@@ -22,9 +22,10 @@ abstract interface class CardDetector {
 
 /// Detects every card in [frame] and classifies its color.
 ///
-/// Mirrors `recognize_cards` in `src/innersight/recognition.py`, but for the
-/// move a card cut off at an edge needs. Left and right are the player's
-/// own, so they depend on whether the camera [isFacingPlayer].
+/// Mirrors `recognize_cards` in `src/innersight/recognition.py`. The move a
+/// card cut off at an edge needs is in the player's own left and right, so
+/// it depends on whether the camera [isFacingPlayer]; a desktop webcam
+/// always is.
 Future<List<RecognizedCard>> recognizeCards(
   PreparedFrame frame,
   CardDetector detector,

@@ -82,8 +82,7 @@ String? holdingWarning(CardSighting sighting) {
 /// again only after it was not. The same goes for the move a card cut off
 /// at an edge of the view needs, but only while the card cannot be told.
 ///
-/// Port of `CardWatcher` in `src/innersight/announcement.py`, which does not
-/// have the needed move yet.
+/// Direct port of `CardWatcher` in `src/innersight/announcement.py`.
 class CardWatcher {
   final SettlingValue<CardFace?> _face = SettlingValue(null);
   final SettlingValue<bool> _isTooClose = SettlingValue(false);
@@ -164,8 +163,7 @@ String withWarning(String? phrase, String warning) {
 /// which way to move a card cut off at an edge of the view that it cannot
 /// tell.
 ///
-/// Port of `CardAnnouncer` in `src/innersight/announcement.py`, which does
-/// not have the needed move yet.
+/// Direct port of `CardAnnouncer` in `src/innersight/announcement.py`.
 class CardAnnouncer {
   CardAnnouncer({required this.say, this.spokenRanks = defaultSpokenRanks});
 
