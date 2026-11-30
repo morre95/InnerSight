@@ -262,6 +262,7 @@ class CardCameraViewState extends State<CardCameraView>
         widget.detector,
         widget.config,
         minConfidence: widget.minConfidence,
+        isFacingPlayer: _isFacingPlayer(controller),
       );
       stopwatch.stop();
 
@@ -277,6 +278,16 @@ class CardCameraViewState extends State<CardCameraView>
     } finally {
       _isProcessing = false;
     }
+  }
+
+  /// Whether the camera looks at the player, as a mirror does. Its preview is
+  /// mirrored then, and the left of its frame is the player's right.
+  bool _isFacingPlayer(CameraController controller) {
+    final lensDirection = controller.description.lensDirection;
+    // camera_web also mirrors cameras whose facing direction is unknown.
+    return kIsWeb
+        ? lensDirection != CameraLensDirection.back
+        : lensDirection == CameraLensDirection.front;
   }
 
   Future<void> switchCamera() {
@@ -389,16 +400,12 @@ class CardCameraViewState extends State<CardCameraView>
       );
     }
 
-    final lensDirection = controller.description.lensDirection;
     final overlay = CustomPaint(
       painter: CardOverlayPainter(
         cards: _cards,
         frameWidth: _frameWidth,
         frameHeight: _frameHeight,
-        // camera_web also mirrors cameras whose facing direction is unknown.
-        mirrorHorizontal: kIsWeb
-            ? lensDirection != CameraLensDirection.back
-            : lensDirection == CameraLensDirection.front,
+        mirrorHorizontal: _isFacingPlayer(controller),
       ),
     );
 

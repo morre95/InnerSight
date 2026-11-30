@@ -121,17 +121,19 @@ class GuessingSession {
   /// corrects its card, null is returned.
   ///
   /// A card held too close to the camera is still read, and the player is
-  /// told to move it.
+  /// told to move it. So are they when a card cut off at an edge of the view
+  /// cannot be told.
   RecognizedCard? observe(List<RecognizedCard> cards) {
     final sighting = _watcher.observe(cards);
     if (isFinished) {
       return null;
     }
     var (roundCard, phrase) = _takeIn(sighting.settledCard);
-    if (sighting.isTooCloseWarningDue) {
+    final warning = holdingWarning(sighting);
+    if (warning != null) {
       // With nothing new to say, what was last said of the card being played
       // is said again.
-      phrase = withTooCloseWarning(phrase ?? _phraseForRound());
+      phrase = withWarning(phrase ?? _phraseForRound(), warning);
     }
     if (phrase != null) {
       say(phrase);

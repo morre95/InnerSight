@@ -57,32 +57,47 @@ RecognizedCard? _surest(Iterable<RecognizedCard> cards) {
 }
 
 /// What a [CardWatcher] makes of one frame: the card that settled in view in
-/// this frame, or null in every other frame, and whether a card has settled
-/// too close to the camera in this frame.
+/// this frame, or null in every other frame, whether a card has settled too
+/// close to the camera in this frame, and the move a card has settled in
+/// need of in this frame, or null in every other frame.
 typedef CardSighting = ({
   RecognizedCard? settledCard,
   bool isTooCloseWarningDue,
+  CardMove? moveDue,
 });
+
+/// What to tell the player about how the card is held, or null in a frame
+/// with nothing to tell. A card too close has no needed move, so the two
+/// never come in the same frame.
+String? holdingWarning(CardSighting sighting) {
+  return sighting.isTooCloseWarningDue
+      ? tooClosePhrase
+      : sighting.moveDue?.phrase;
+}
 
 /// Follows the card held up to the camera from frame to frame.
 ///
 /// It reports a card once when it settles in view, and again only after a
 /// change. It tells once when a card is held too close to the camera, and
-/// again only after it was not.
+/// again only after it was not. The same goes for the move a card cut off
+/// at an edge of the view needs, but only while the card cannot be told.
 ///
 /// Direct port of `CardWatcher` in `src/innersight/announcement.py`.
 class CardWatcher {
   final SettlingValue<CardFace?> _face = SettlingValue(null);
   final SettlingValue<bool> _isTooClose = SettlingValue(false);
+  final SettlingValue<CardMove?> _neededMove = SettlingValue(null);
 
   /// The face that last settled in view, or null when no card is in view.
   CardFace? get settled => _face.settled;
 
   /// Takes in the cards of one frame. With several, the surest one counts.
   CardSighting observe(List<RecognizedCard> cards) {
+    final settledCard = _settleCard(cards);
     return (
-      settledCard: _settleCard(cards),
+      settledCard: settledCard,
       isTooCloseWarningDue: _settleTooClose(cards),
+      moveDue: _settleNeededMove(cards),
     );
   }
 
@@ -111,19 +126,42 @@ class CardWatcher {
     final isTooClose = _surest(cards)?.isTooClose ?? false;
     return _isTooClose.observe(isTooClose) && isTooClose;
   }
+
+  /// Returns the move on the frame a card has settled in need of it.
+  ///
+  /// The move is there to get a card read. So a card that is told all the
+  /// same needs none, however it is held. One whose color cannot be read, or
+  /// whose reading changes from frame to frame, does; so as with a card too
+  /// close, the surest of all the cards counts, readable or not.
+  ///
+  /// Must be called after [_settleCard] has taken in the same frame.
+  CardMove? _settleNeededMove(List<RecognizedCard> cards) {
+    final neededMove = _isTold(cards) ? null : _surest(cards)?.neededMove;
+    return _neededMove.observe(neededMove) ? neededMove : null;
+  }
+
+  /// Whether the frame shows the card that has settled in view.
+  bool _isTold(List<RecognizedCard> cards) {
+    final card = _surest(
+      cards.where((card) => card.color != CardColor.unknown),
+    );
+    return card != null && card.face == _face.settled;
+  }
 }
 
-/// Adds the warning that the card is too close to what is said, if anything.
+/// Adds a [warning] about how the card is held to what is said, if anything.
 ///
 /// A new phrase cuts off the one being spoken. So when the warning comes while
 /// the name of the card is spoken, it has to say the name again, or the player
 /// never hears it.
-String withTooCloseWarning(String? phrase) {
-  return phrase == null ? tooClosePhrase : '$phrase. $tooClosePhrase';
+String withWarning(String? phrase, String warning) {
+  return phrase == null ? warning : '$phrase. $warning';
 }
 
 /// Announces a card once when it settles in view, and again only after a
-/// change. Also says when the card is held too close to the camera.
+/// change. Also says when the card is held too close to the camera, and
+/// which way to move a card cut off at an edge of the view that it cannot
+/// tell.
 ///
 /// Direct port of `CardAnnouncer` in `src/innersight/announcement.py`.
 class CardAnnouncer {
@@ -138,11 +176,13 @@ class CardAnnouncer {
   void observe(List<RecognizedCard> cards) {
     final sighting = _watcher.observe(cards);
     final card = sighting.settledCard;
-    if (sighting.isTooCloseWarningDue) {
+    final warning = holdingWarning(sighting);
+    if (warning != null) {
       final face = _watcher.settled;
       say(
-        withTooCloseWarning(
+        withWarning(
           face == null ? null : spokenName(face, spokenRanks: spokenRanks),
+          warning,
         ),
       );
     } else if (card != null) {

@@ -250,6 +250,14 @@ void main() {
       isTooClose: true,
     );
 
+    RecognizedCard cutOff(RecognizedCard card, CardMove neededMove) {
+      return RecognizedCard(
+        detection: card.detection,
+        color: card.color,
+        neededMove: neededMove,
+      );
+    }
+
     void show(CardAnnouncer announcer, List<RecognizedCard> cards, int frames) {
       for (var i = 0; i < frames; i++) {
         announcer.observe(cards);
@@ -374,6 +382,103 @@ void main() {
       show(announcer, [unreadableAndTooClose], stableFrameCount);
 
       expect(spoken, ['Too close']);
+    });
+
+    test('says only the card when it can be told though it is cut off at '
+        'an edge', () {
+      final spoken = <String>[];
+      final announcer = CardAnnouncer(say: spoken.add);
+
+      show(announcer, [cutOff(redSeven, CardMove.left)], stableFrameCount * 5);
+
+      expect(spoken, ['red seven']);
+    });
+
+    test('says nothing when a card that was told drifts to an edge', () {
+      final spoken = <String>[];
+      final announcer = CardAnnouncer(say: spoken.add);
+      show(announcer, [redSeven], stableFrameCount);
+
+      show(announcer, [cutOff(redSeven, CardMove.left)], stableFrameCount * 5);
+
+      expect(spoken, ['red seven']);
+    });
+
+    test('says the move when the card cut off cannot be read', () {
+      final spoken = <String>[];
+      final announcer = CardAnnouncer(say: spoken.add);
+
+      show(announcer, [cutOff(unreadableSeven, CardMove.up)], stableFrameCount);
+
+      expect(spoken, ['Move up']);
+    });
+
+    test('says the move when the card cut off is read as another card in '
+        'every frame', () {
+      final spoken = <String>[];
+      final announcer = CardAnnouncer(say: spoken.add);
+
+      for (var i = 0; i < stableFrameCount; i++) {
+        announcer.observe([
+          cutOff(i.isEven ? redSeven : blueSkip, CardMove.left),
+        ]);
+      }
+
+      expect(spoken, ['Move left']);
+    });
+
+    test('says the move once while the card stays cut off, then the card '
+        'when it comes into view', () {
+      final spoken = <String>[];
+      final announcer = CardAnnouncer(say: spoken.add);
+
+      show(announcer, [
+        cutOff(unreadableSeven, CardMove.left),
+      ], stableFrameCount * 5);
+      show(announcer, [redSeven], stableFrameCount);
+
+      expect(spoken, ['Move left', 'red seven']);
+    });
+
+    test('says the new move when the card is cut off at another edge', () {
+      final spoken = <String>[];
+      final announcer = CardAnnouncer(say: spoken.add);
+      show(announcer, [
+        cutOff(unreadableSeven, CardMove.left),
+      ], stableFrameCount);
+
+      show(announcer, [
+        cutOff(unreadableSeven, CardMove.down),
+      ], stableFrameCount);
+
+      expect(spoken, ['Move left', 'Move down']);
+    });
+
+    test('says the card again with the move when it can no longer be read '
+        'at an edge', () {
+      final spoken = <String>[];
+      final announcer = CardAnnouncer(say: spoken.add);
+      show(announcer, [redSeven], stableFrameCount);
+
+      show(announcer, [
+        cutOff(unreadableSeven, CardMove.left),
+      ], stableFrameCount);
+
+      expect(spoken, ['red seven', 'red seven. Move left']);
+    });
+
+    test('does not say the move of a card unreadable at an edge for a '
+        'moment', () {
+      final spoken = <String>[];
+      final announcer = CardAnnouncer(say: spoken.add);
+      show(announcer, [redSeven], stableFrameCount);
+
+      show(announcer, [
+        cutOff(unreadableSeven, CardMove.left),
+      ], stableFrameCount - 1);
+      show(announcer, [redSeven], stableFrameCount);
+
+      expect(spoken, ['red seven']);
     });
 
     test('announces replacement card and picks highest confidence card', () {
@@ -536,6 +641,7 @@ void main() {
         detector,
         config,
         minConfidence: 0.5,
+        isFacingPlayer: false,
       );
       expect(cards.map((c) => c.label).toList(), [
         'red 7',
@@ -570,9 +676,94 @@ void main() {
         detector,
         ModelConfig.defaults(),
         minConfidence: 0.5,
+        isFacingPlayer: false,
       );
 
       expect(cards.map((card) => card.isTooClose), [true, true, false]);
+    });
+
+    group('the move a card needs', () {
+      /// The move found for a seven in [box] of a frame 400 wide and 200 high.
+      Future<CardMove?> neededMove(
+        Box box, {
+        bool isFacingPlayer = true,
+      }) async {
+        final frame = PreparedFrame(
+          rgbBytes: _solidRgb(400, 200, 220, 0, 0),
+          uprightWidth: 400,
+          uprightHeight: 200,
+          inputTensor: Float32List(0),
+          inputSize: 16,
+          letterboxScale: 1.0,
+          padLeft: 0,
+          padTop: 0,
+        );
+        final cards = await recognizeCards(
+          frame,
+          _FakeDetector([Detection(rank: '7', confidence: 0.9, box: box)]),
+          ModelConfig.defaults(),
+          minConfidence: 0.5,
+          isFacingPlayer: isFacingPlayer,
+        );
+        return cards.single.neededMove;
+      }
+
+      test('is none for a card wholly in view', () async {
+        const box = Box(x1: 150, y1: 40, x2: 250, y2: 160);
+
+        expect(await neededMove(box), isNull);
+      });
+
+      test('is to the player\'s left for a card cut off at the left of the '
+          'frame of a camera facing the player', () async {
+        const box = Box(x1: 0, y1: 40, x2: 100, y2: 160);
+
+        expect(await neededMove(box), CardMove.left);
+      });
+
+      test('is to the player\'s right for a card cut off at the right of '
+          'the frame of a camera facing the player', () async {
+        const box = Box(x1: 300, y1: 40, x2: 400, y2: 160);
+
+        expect(await neededMove(box), CardMove.right);
+      });
+
+      test('is the other way for a camera facing away from the '
+          'player', () async {
+        const box = Box(x1: 0, y1: 40, x2: 100, y2: 160);
+
+        expect(await neededMove(box, isFacingPlayer: false), CardMove.right);
+      });
+
+      test('is down for a card cut off at the top', () async {
+        const box = Box(x1: 150, y1: 0, x2: 250, y2: 120);
+
+        expect(await neededMove(box), CardMove.down);
+      });
+
+      test('is up for a card cut off at the bottom', () async {
+        const box = Box(x1: 150, y1: 80, x2: 250, y2: 200);
+
+        expect(await neededMove(box), CardMove.up);
+      });
+
+      test('is to the side first for a card cut off at a corner', () async {
+        const box = Box(x1: 0, y1: 0, x2: 100, y2: 120);
+
+        expect(await neededMove(box), CardMove.left);
+      });
+
+      test('is found for a card that only comes near the edge', () async {
+        const box = Box(x1: 4, y1: 40, x2: 100, y2: 160);
+
+        expect(await neededMove(box), CardMove.left);
+      });
+
+      test('is none for a card too close', () async {
+        const box = Box(x1: 100, y1: 0, x2: 300, y2: 200);
+
+        expect(await neededMove(box), isNull);
+      });
     });
 
     test('rotates 90-degree sensor frame and pads letterbox with 114/255', () {

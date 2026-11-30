@@ -33,6 +33,16 @@ final _redSevenTooClose = RecognizedCard(
   color: _redSeven.color,
   isTooClose: true,
 );
+final _redSevenCutOff = RecognizedCard(
+  detection: _redSeven.detection,
+  color: _redSeven.color,
+  neededMove: CardMove.left,
+);
+final _unreadableCutOff = RecognizedCard(
+  detection: _redSeven.detection,
+  color: CardColor.unknown,
+  neededMove: CardMove.left,
+);
 final _cardBack = _makeCard(CardColor.back, 'back');
 
 /// Takes the last card away and holds up [card] until it settles.
@@ -391,6 +401,38 @@ void main() {
       }
 
       expect(spoken, ['Too close']);
+    });
+
+    test('tells which way to move a card that cannot be read at the edge '
+        'of the view', () {
+      final session = startSession();
+
+      _holdUp(session, _unreadableCutOff);
+
+      expect(session.card, isNull);
+      expect(spoken, ['Move left']);
+    });
+
+    test('starts a round with a card it can tell though it is cut off at '
+        'an edge, and tells no move', () {
+      final session = startSession();
+
+      _holdUp(session, _redSevenCutOff);
+
+      expect(session.card, _redSevenCutOff);
+      expect(spoken, [cardReadyPhrase]);
+    });
+
+    test('does not name a card not yet read aloud when it can no longer '
+        'be read at an edge', () {
+      final session = startSession();
+      _holdUp(session, _redSeven);
+
+      for (var i = 0; i < stableFrameCount; i++) {
+        session.observe([_unreadableCutOff]);
+      }
+
+      expect(spoken, [cardReadyPhrase, 'Card ready. Move left']);
     });
 
     test('does not start the next round with the card still in view', () {
