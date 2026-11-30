@@ -65,10 +65,13 @@ class CardOverlayPainter extends CustomPainter {
       );
 
       final confPct = (card.detection.confidence * 100).round();
+      final warning = card.isTooClose
+          ? 'too close'
+          : card.neededMove?.phrase.toLowerCase();
       final textSpan = TextSpan(
-        text: card.isTooClose
-            ? '${card.label} $confPct% - too close'
-            : '${card.label} $confPct%',
+        text: warning == null
+            ? '${card.label} $confPct%'
+            : '${card.label} $confPct% - $warning',
         style: TextStyle(
           color: color,
           fontSize: 14,

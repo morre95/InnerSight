@@ -65,7 +65,8 @@ class GuessRound {
 /// answer counts. Direct port of `GuessingSession` in
 /// `src/innersight/guessing.py`, but for [buzz]: a phone can be felt, so the
 /// side that settled is also given to it, to tell the sides apart without a
-/// word.
+/// word. The move a card cut off at an edge needs is not on the Python side
+/// yet either.
 ///
 /// [now] gives the current time; it is the clock of the device by default.
 /// With [speaksResult] the count of every answer is said when the session
@@ -121,17 +122,19 @@ class GuessingSession {
   /// corrects its card, null is returned.
   ///
   /// A card held too close to the camera is still read, and the player is
-  /// told to move it.
+  /// told to move it. So are they when a card cut off at an edge of the view
+  /// cannot be told.
   RecognizedCard? observe(List<RecognizedCard> cards) {
     final sighting = _watcher.observe(cards);
     if (isFinished) {
       return null;
     }
     var (roundCard, phrase) = _takeIn(sighting.settledCard);
-    if (sighting.isTooCloseWarningDue) {
+    final warning = holdingWarning(sighting);
+    if (warning != null) {
       // With nothing new to say, what was last said of the card being played
       // is said again.
-      phrase = withTooCloseWarning(phrase ?? _phraseForRound());
+      phrase = withWarning(phrase ?? _phraseForRound(), warning);
     }
     if (phrase != null) {
       say(phrase);

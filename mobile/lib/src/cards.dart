@@ -217,20 +217,37 @@ class Detection {
   int get hashCode => Object.hash(rank, confidence, box);
 }
 
+/// The way a card has to be moved to come wholly into the view of the camera,
+/// as the player holding it feels it. [phrase] is what the voice says for it.
+enum CardMove {
+  left('Move left'),
+  right('Move right'),
+  up('Move up'),
+  down('Move down');
+
+  const CardMove(this.phrase);
+  final String phrase;
+}
+
 /// A detected card together with its classified color.
 ///
 /// A card [isTooClose] when it does not fit in the view of the camera. It can
 /// often still be read, but any closer and the detector loses it.
+///
+/// A card has a [neededMove] when it is cut off at one edge of the view. The
+/// Python side has no such hint yet.
 class RecognizedCard {
   const RecognizedCard({
     required this.detection,
     required this.color,
     this.isTooClose = false,
+    this.neededMove,
   });
 
   final Detection detection;
   final CardColor color;
   final bool isTooClose;
+  final CardMove? neededMove;
 
   CardFace get face => CardFace(color: color, rank: detection.rank);
 
