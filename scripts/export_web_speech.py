@@ -10,7 +10,7 @@ import numpy as np
 from pocket_tts import TTSModel
 
 from innersight.announcement import TOO_CLOSE_PHRASE, spoken_name
-from innersight.cards import CARD_BACK, DECK
+from innersight.cards import CARD_BACK, DECK, CardMove
 from innersight.guessing import (
     BACK_SIDE_PHRASE,
     CARD_READY_PHRASE,
@@ -49,6 +49,7 @@ def phrases() -> list[str]:
         {part.strip().lower() for prompt in prompts for part in prompt.split(".")}
         | {spoken_name(card).lower() for card in (*DECK, CARD_BACK)}
         | {outcome.value for outcome in GuessOutcome}
+        | {move.lower() for move in CardMove}
         | {str(count) for count in range(MAX_CARD_COUNT + 1)}
     )
 

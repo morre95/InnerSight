@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from innersight.announcement import STABLE_FRAME_COUNT
-from innersight.cards import BACK_RANK, Box, Card, CardColor, Detection
+from innersight.cards import BACK_RANK, Box, Card, CardColor, CardMove, Detection
 from innersight.guessing import (
     BACK_SIDE_PHRASE,
     CARD_READY_PHRASE,
@@ -30,6 +30,8 @@ RED_SEVEN = make_card(CardColor.RED, "7", confidence=0.8)
 BLUE_SKIP = make_card(CardColor.BLUE, "skip")
 UNSURE_GREEN_TWO = make_card(CardColor.GREEN, "2", confidence=0.6)
 RED_SEVEN_TOO_CLOSE = replace(RED_SEVEN, is_too_close=True)
+RED_SEVEN_CUT_OFF = replace(RED_SEVEN, needed_move=CardMove.LEFT)
+UNREADABLE_CUT_OFF = replace(RED_SEVEN, color=CardColor.UNKNOWN, needed_move=CardMove.LEFT)
 CARD_BACK = make_card(CardColor.BACK, BACK_RANK)
 
 
@@ -429,6 +431,34 @@ def test_keeps_the_answer_when_the_card_is_moved_too_close() -> None:
         session.observe([RED_SEVEN_TOO_CLOSE])
 
     assert session.answer == GuessOutcome.COLOR_RIGHT
+
+
+def test_tells_which_way_to_move_a_card_that_cannot_be_read_at_the_edge_of_the_view() -> None:
+    session, spoken = start_session()
+
+    hold_up(session, UNREADABLE_CUT_OFF)
+
+    assert session.card is None
+    assert spoken == ["Move left"]
+
+
+def test_starts_a_round_with_a_card_it_can_tell_at_an_edge_and_tells_no_move() -> None:
+    session, spoken = start_session()
+
+    hold_up(session, RED_SEVEN_CUT_OFF)
+
+    assert session.card == RED_SEVEN_CUT_OFF
+    assert spoken == [CARD_READY_PHRASE]
+
+
+def test_does_not_name_a_card_not_yet_read_aloud_when_it_cannot_be_read_at_an_edge() -> None:
+    session, spoken = start_session()
+    hold_up(session, RED_SEVEN)
+
+    for _ in range(STABLE_FRAME_COUNT):
+        session.observe([UNREADABLE_CUT_OFF])
+
+    assert spoken == [CARD_READY_PHRASE, "Card ready. Move left"]
 
 
 def test_warns_without_a_name_about_a_card_too_close_between_rounds() -> None:

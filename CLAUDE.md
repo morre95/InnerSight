@@ -94,7 +94,14 @@ dart run tool/measure_color_reading.dart
 4. A card whose box is as tall or as wide as the frame is flagged `is_too_close`
    (`recognition.py`). `CardWatcher` reports that too once it has settled, and both the announcer
    and the guessing session say "Too close". A new phrase cuts off the one being spoken, so the
-   warning repeats the name of the card (`with_too_close_warning`).
+   warning repeats the name of the card (`with_warning`).
+5. A card whose box reaches one edge of the frame is cut off there and gets a `needed_move`
+   (`CardMove`, `recognition.py`): the way to move it into view, in the player's own left and
+   right. The frame is not mirrored, so with a camera facing the player its left is the
+   player's right; the phone passes `isFacingPlayer`, the desktop webcam always faces the
+   player. The watcher reports the move only while the card cannot be told (its color is
+   `UNKNOWN`, or its reading keeps changing), as a card that is told needs no move. It is then
+   said like the "Too close" warning. A card that is too close has no needed move.
 
 Consequences worth knowing:
 
@@ -132,7 +139,8 @@ reading replaces its card only if it settles within `CORRECTION_SECONDS` of the 
 and the detector is surer of it. Before the card is read aloud that happens without a word;
 after, it is spoken and drops the answer given so far. Otherwise other cards that come into
 view are ignored. The back of a card starts no round; the player is told to turn the card.
-Nothing said before the card is read aloud may name it, the "Too close" warning included. The
+Nothing said before the card is read aloud may name it, the "Too close" warning and the move
+of a card cut off at an edge included. The
 session takes its clock as a parameter, so tests control the time. The player is blindfolded,
 so every state change must be spoken.
 
