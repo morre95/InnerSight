@@ -16,6 +16,7 @@ from innersight.live_view import QUIT_KEY
 
 RECORD_KEY = ord(" ")
 SKIP_KEY = ord("s")
+BACK_KEY = ord("b")
 
 # Every step is recorded at several places in the frame, with a short burst of frames at each.
 POSITIONS_PER_STEP = 6
@@ -33,6 +34,7 @@ GUIDE_RECORDING_BGR = (0, 0, 255)
 GUIDE_THICKNESS = 2
 FLIP_HORIZONTALLY = 1
 RECORDING_LINES = ("Recording...",)
+FINISH_LINES = ("End of capture", "B: back   SPACE or Q: finish")
 
 
 @dataclass(frozen=True)
@@ -133,22 +135,46 @@ class CaptureSession:
         """Record the bursts in order, replacing the frames a burst already has."""
         self._dataset.write_config()
         frame_height, frame_width = next(self._frames).shape[:2]
-        skipped_step = None
         spoken_step = None
-        for number, burst in enumerate(bursts, start=1):
-            if burst.step == skipped_step:
+        targets: dict[int, LabeledCard | None] = {}
+        recorded_indexes: list[int] = []
+        next_index = 0
+        positions_back = 0
+        while next_index < len(bursts) or recorded_indexes:
+            if positions_back:
+                index = recorded_indexes[-positions_back]
+            elif next_index < len(bursts):
+                index = next_index
+            else:
+                key = self._wait_for_key(None, FINISH_LINES, (BACK_KEY, RECORD_KEY, QUIT_KEY))
+                if key != BACK_KEY:
+                    return
+                positions_back = 1
                 continue
+
+            burst = bursts[index]
             if burst.step != spoken_step:
                 self._say(burst.step.spoken_name)
                 spoken_step = burst.step
-            target = self._choose_target(burst.step, frame_width, frame_height)
-            key = self._wait_for_key(target, _describe_burst(burst, number, len(bursts)))
+            if index not in targets:
+                targets[index] = self._choose_target(burst.step, frame_width, frame_height)
+            target = targets[index]
+            lines = _describe_burst(burst, index + 1, len(bursts), recapturing=positions_back > 0)
+            key = self._wait_for_key(target, lines, (BACK_KEY, RECORD_KEY, SKIP_KEY, QUIT_KEY))
             if key == QUIT_KEY:
                 return
-            if key == SKIP_KEY:
-                skipped_step = burst.step
+            if key == BACK_KEY:
+                positions_back = min(positions_back + 1, len(recorded_indexes))
                 continue
-            self._record_burst(burst, target)
+            if key == RECORD_KEY:
+                self._record_burst(burst, target)
+                if not positions_back:
+                    recorded_indexes.append(index)
+                    next_index += 1
+            elif not positions_back:
+                while next_index < len(bursts) and bursts[next_index].step == burst.step:
+                    next_index += 1
+            positions_back = 0
 
     def _choose_target(
         self, step: CaptureStep, frame_width: int, frame_height: int
@@ -157,11 +183,13 @@ class CaptureSession:
             return None
         return LabeledCard(step.rank, choose_guide_box(frame_width, frame_height, self._rng))
 
-    def _wait_for_key(self, target: LabeledCard | None, lines: Sequence[str]) -> int:
-        """Show the live preview until the user records, skips or quits."""
+    def _wait_for_key(
+        self, target: LabeledCard | None, lines: Sequence[str], keys: Sequence[int]
+    ) -> int:
+        """Show the live preview until the user presses one of the active keys."""
         for frame in self._frames:
             key = self._show(_render_preview(frame, target, GUIDE_WAITING_BGR, lines))
-            if key in (RECORD_KEY, SKIP_KEY, QUIT_KEY):
+            if key in keys:
                 return key
         return QUIT_KEY
 
@@ -185,17 +213,19 @@ def choose_guide_box(frame_width: int, frame_height: int, rng: random.Random) ->
     return Box(x1, y1, x1 + width, y1 + height)
 
 
-def _describe_burst(burst: Burst, number: int, total: int) -> tuple[str, ...]:
+def _describe_burst(burst: Burst, number: int, total: int, *, recapturing: bool) -> tuple[str, ...]:
     how_to_record = (
         "Press SPACE to record"
         if burst.step.rank is None
         else "Fit the card to the outline, then press SPACE"
     )
+    action = "Re-capture position" if recapturing else "Position"
+    skip = "resume" if recapturing else "skip this step"
     return (
         burst.step.prompt,
         how_to_record,
-        f"Position {burst.position + 1} of {POSITIONS_PER_STEP}, recording {number} of {total}",
-        "S: skip this step   Q: quit",
+        f"{action} {burst.position + 1} of {POSITIONS_PER_STEP}, recording {number} of {total}",
+        f"B: back   S: {skip}   Q: quit",
     )
 
 

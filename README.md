@@ -36,8 +36,12 @@ places in the picture:
 1. Hold the card so it fills the outline, with your fingers covering as little of it as possible.
 2. Press `SPACE`. It records a short burst of frames and moves the outline.
 
-Press `S` to skip a card you do not have and `Q` to stop. Running the command again continues
-with the positions that are not recorded yet.
+Press `B` to go back through positions recorded in this session. Press `SPACE` to replace the
+selected recording or `S` to resume without replacing it. The final screen also lets you press
+`B` to go back or `SPACE` to finish.
+
+During regular capture, press `S` to skip the rest of a card or `Q` to stop. Running the command
+again continues with the positions that are not recorded yet.
 
 The result is about 1,700 labeled images in `datasets/own-cards`, in the YOLO format. One position
 of every card is held back for validation. The images show you and your room; `datasets/` is

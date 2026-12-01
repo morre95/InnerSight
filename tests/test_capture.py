@@ -1,3 +1,4 @@
+import itertools
 import random
 from pathlib import Path
 
@@ -8,19 +9,23 @@ from fakes import BLACK_FRAME, FRAME_HEIGHT, FRAME_WIDTH, ScriptedWindow, record
 
 from innersight.capture import (
     ALL_BURSTS,
+    BACK_KEY,
+    BURST_FRAME_STRIDE,
     CAPTURE_STEPS,
     CARD_WIDTH_TO_HEIGHT,
     FRAMES_PER_POSITION,
     POSITIONS_PER_STEP,
     RECORD_KEY,
     SKIP_KEY,
+    CaptureSession,
     choose_guide_box,
 )
 from innersight.cards import RANKS
 from innersight.dataset import CardDataset
-from innersight.live_view import QUIT_KEY
+from innersight.live_view import NO_KEY, QUIT_KEY
 
 FRAMES_PER_STEP_IN_TRAIN = (POSITIONS_PER_STEP - 1) * FRAMES_PER_POSITION
+BURST_PREVIEW_KEYS = (NO_KEY,) * (FRAMES_PER_POSITION * BURST_FRAME_STRIDE)
 RED_ONE_SECOND_POSITION = ALL_BURSTS[POSITIONS_PER_STEP + 1]
 CARD_BACK_BURST = next(burst for burst in ALL_BURSTS if burst.step.name == "card_back")
 BACKGROUND_BURST = next(burst for burst in ALL_BURSTS if burst.step.name == "background")
@@ -103,6 +108,51 @@ def test_recording_a_burst_again_replaces_its_frames(tmp_path: Path) -> None:
 
     saved_frame = cv2.imread(str(tmp_path / "train" / "images" / "red_1_p1_f0.jpg"))
     assert saved_frame.mean() > 250
+
+
+def test_going_back_replaces_the_recording_and_resumes_capture(tmp_path: Path) -> None:
+    first, second = ALL_BURSTS[:2]
+    dataset = CardDataset(tmp_path)
+    white_frame = np.full_like(BLACK_FRAME, 255)
+    frames = itertools.chain(
+        itertools.repeat(BLACK_FRAME, len(BURST_PREVIEW_KEYS) + 3),
+        itertools.repeat(white_frame),
+    )
+    window = ScriptedWindow(
+        RECORD_KEY, *BURST_PREVIEW_KEYS, BACK_KEY, RECORD_KEY, *BURST_PREVIEW_KEYS, RECORD_KEY
+    )
+
+    CaptureSession(frames, window, dataset, random.Random(0), lambda _: None).record(
+        [first, second]
+    )
+
+    assert dataset.example_names(first.split) == sorted(first.example_names + second.example_names)
+    for name in first.example_names:
+        frame, _ = dataset.read_example(first.split, name)
+        assert frame.mean() > 250
+
+
+def test_going_back_from_the_end_can_revisit_an_earlier_card_across_a_skip(tmp_path: Path) -> None:
+    first, skipped, last = ALL_BURSTS[: 3 * POSITIONS_PER_STEP : POSITIONS_PER_STEP]
+    window = ScriptedWindow(
+        RECORD_KEY,
+        *BURST_PREVIEW_KEYS,
+        SKIP_KEY,
+        RECORD_KEY,
+        *BURST_PREVIEW_KEYS,
+        BACK_KEY,
+        BACK_KEY,
+        RECORD_KEY,
+        *BURST_PREVIEW_KEYS,
+        QUIT_KEY,
+    )
+    phrases: list[str] = []
+
+    record_bursts(tmp_path, [first, skipped, last], window, say=phrases.append)
+
+    assert phrases == ["red zero", "red one", "red two", "red zero"]
+    dataset = CardDataset(tmp_path)
+    assert dataset.example_names(first.split) == sorted(first.example_names + last.example_names)
 
 
 def test_quit_key_stops_before_anything_is_recorded(tmp_path: Path) -> None:
