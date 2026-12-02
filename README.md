@@ -44,8 +44,8 @@ During regular capture, press `S` to skip the rest of a card or `Q` to stop. Run
 again continues with the positions that are not recorded yet.
 
 The result is about 1,700 labeled images in `datasets/own-cards`, in the YOLO format. One position
-of every card is held back for validation. The images show you and your room; `datasets/` is
-ignored by git, so they stay on this machine.
+of every card is held back for validation. The images show you and your room and stay on this
+machine.
 
 ## Review the recordings
 
@@ -68,47 +68,58 @@ early loses nothing.
 
 ## Train the detector
 
+Run the training commands from the repository root. Desktop uses `own-cards`, `classic-cards`
+and `classic-cards-2`. Android and web share a smaller detector trained on those three datasets
+plus `phone-cards`.
+
+Generate the upright and upside-down copies after recording or re-capturing images. Training on
+both orientations helps the detector use the underline to tell a 6 from a 9. Each image and its
+rotated copy stay in the same split.
+
 ```bash
-uv run python scripts/add_upside_down_images.py
-uv run yolo detect train data=datasets/own-cards-both-ways/data.yaml model=yolo26s.pt epochs=100 imgsz=640 fliplr=0.0 degrees=15.0
+for dataset in own-cards phone-cards classic-cards classic-cards-2; do
+  uv run python scripts/add_upside_down_images.py \
+    --dataset "datasets/$dataset" --output "datasets/$dataset-both-ways"
+done
 ```
 
-- The first command makes `datasets/own-cards-both-ways`, a copy of the recorded dataset with
-  every image in it twice: as recorded and turned upside down. Cards are recorded the right way
-  up, and a detector that has seen only those tells a 6 from a 9 by the shape of the digit, so
-  it reads an upside-down 9 as a 6. With the turned images it has to look at the line under the
-  digit. Run it again after recording or re-capturing images.
-- `model=yolo26s.pt` is the small model, one size above the smallest. Reading cards both ways
-  up is harder to learn, and the smallest model, `yolo26n.pt`, became unsure of some cards.
-- `fliplr=0.0` turns off mirroring, because a mirrored digit is not a real card.
-- `degrees=15.0` rotates the training images, because the outline is always upright but real
-  cards are held at an angle.
-
-Training prints where it saved the weights, normally `runs/detect/train/weights/best.pt`. When
-you are happy with them, copy them to where InnerSight looks by default:
+Train the two detectors in the same shell so you can reuse `run_id` when checking and copying
+the weights. `fliplr=0.0` turns off mirroring, and `degrees=15.0` lets the model see cards held
+at an angle.
 
 ```bash
-mkdir -p weights && cp runs/detect/train/weights/best.pt weights/own-cards.pt
+run_id=$(date +%Y%m%d-%H%M%S)
+
+uv run yolo detect train data=datasets/own-and-classic-cards.yaml model=yolo26s.pt \
+  epochs=100 imgsz=640 fliplr=0.0 degrees=15.0 project="$PWD/runs/detect" name="desktop-$run_id"
+
+uv run yolo detect train data=datasets/all-cards-both-ways.yaml model=yolo26n.pt \
+  epochs=100 imgsz=640 fliplr=0.0 degrees=15.0 project="$PWD/runs/detect" name="phone-$run_id"
 ```
 
-The phone app has its own weights. Its camera shows the cards differently from a webcam, so
-its detector is trained on images from both, and with the smallest model, which a phone runs
-fast enough. `datasets/all-cards-both-ways.yaml` lists the train and validation image
-directories of both datasets:
+If you started with just `own-cards`, generate its rotated copy with
+`uv run python scripts/add_upside_down_images.py` and use `data=datasets/own-cards-both-ways/data.yaml`
+in the desktop command.
+
+Before replacing weights, use the validation images to compare the current checkpoint with the
+candidate. Pass each original dataset to `--dataset`. The script reads both orientations.
 
 ```bash
-uv run python scripts/add_upside_down_images.py --dataset datasets/phone-cards --output datasets/phone-cards-both-ways
-uv run yolo detect train data=datasets/all-cards-both-ways.yaml model=yolo26n.pt epochs=100 imgsz=640 fliplr=0.0 degrees=15.0
-cp runs/detect/train/weights/best.pt weights/phone-cards.pt
-uv run --group export python scripts/export_mobile_model.py --weights weights/phone-cards.pt
+uv run python scripts/measure_rank_reading.py --dataset datasets/classic-cards-2 \
+  --weights weights/own-cards.pt
+uv run python scripts/measure_rank_reading.py --dataset datasets/classic-cards-2 \
+  --weights "runs/detect/desktop-$run_id/weights/best.pt"
 ```
 
-Before replacing weights, compare the old and the new on the validation images, the right way
-up and upside down:
+When you are happy with the checkpoints, install the desktop weights and export the shared
+Android and web model to `mobile/assets/models/own-cards.onnx`. Rebuild the app for each target
+to include the new model.
 
 ```bash
-uv run python scripts/measure_rank_reading.py --weights weights/own-cards.pt
-uv run python scripts/measure_rank_reading.py --weights weights/phone-cards.pt --dataset datasets/phone-cards
+mkdir -p weights &&
+  cp "runs/detect/desktop-$run_id/weights/best.pt" weights/own-cards.pt &&
+  cp "runs/detect/phone-$run_id/weights/best.pt" weights/phone-cards.pt &&
+  uv run --group export python scripts/export_mobile_model.py --weights weights/phone-cards.pt
 ```
 
 The images collected in games with `--collect` are trained on like the recorded ones. The

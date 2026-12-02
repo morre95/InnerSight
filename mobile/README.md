@@ -10,11 +10,12 @@ jsDelivr.
 
 ## Run in a browser
 
-From the repository root, export the model if `mobile/assets/models/own-cards.onnx`
-is missing. This step requires the trained weights.
+Android and web share the same model. Follow [Train the detector](../README.md#train-the-detector)
+to create `weights/phone-cards.pt`. From the repository root, export those weights if the
+ONNX asset is missing or the checkpoint has changed.
 
 ```sh
-uv run --group export python scripts/export_mobile_model.py --weights weights/own-cards.pt
+uv run --group export python scripts/export_mobile_model.py --weights weights/phone-cards.pt
 cd mobile
 flutter run -d chrome
 ```
