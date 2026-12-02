@@ -87,6 +87,11 @@ Train the two detectors in the same shell so you can reuse `run_id` when checkin
 the weights. `fliplr=0.0` turns off mirroring, and `degrees=15.0` lets the model see cards held
 at an angle.
 
+The two dataset manifests in the commands below are local files. To recreate them, copy the
+`names` mapping from `datasets/own-cards/data.yaml`. Give each manifest a `train` list of
+`<dataset>-both-ways/train/images` paths and a `val` list of `<dataset>-both-ways/valid/images`
+paths for its datasets.
+
 ```bash
 run_id=$(date +%Y%m%d-%H%M%S)
 

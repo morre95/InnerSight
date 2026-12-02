@@ -12,12 +12,8 @@ dist/
 # Guessing game results
 logs/
 
-# Keep training images and generated datasets local, with shared manifests for training.
-/datasets/*
-!/datasets/own-and-classic-cards.yaml
-!/datasets/all-cards-both-ways.yaml
-
-# Training runs and model weights are large and reproducible
+# Training data, runs and model weights are large and reproducible
+datasets/
 runs/
 *.pt
 mobile/assets/models/*.onnx
