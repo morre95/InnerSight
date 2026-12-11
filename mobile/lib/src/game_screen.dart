@@ -29,6 +29,7 @@ class GameScreen extends StatefulWidget {
     required this.config,
     required this.minConfidence,
     required this.speaksResult,
+    this.hideCameraPreview = true,
     this.uploader,
   });
 
@@ -41,6 +42,7 @@ class GameScreen extends StatefulWidget {
 
   /// Whether the voice says the count of every answer when the game ends.
   final bool speaksResult;
+  final bool hideCameraPreview;
 
   /// Where the frames of misread cards are sent from the result board. Null
   /// when the misread cards are not collected.
@@ -182,6 +184,7 @@ class _GameScreenState extends State<GameScreen> {
                 detector: widget.detector,
                 config: widget.config,
                 minConfidence: widget.minConfidence,
+                concealCard: widget.hideCameraPreview,
                 preferredLensDirection: CameraLensDirection.front,
                 onCards: _onCards,
               ),
@@ -267,9 +270,9 @@ class _GameScreenState extends State<GameScreen> {
     return const OverlayPanel(
       child: Text(
         kIsWeb
-            ? 'Arrow keys or swipes\n'
+            ? 'Use the arrow keys to rate your guess\n'
                   '↑ Both right   ← Color right   → Rank right   ↓ Miss\n'
-                  'Space or double-tap: hear the card, then lock in'
+                  'Press Space to hear the card and again to lock in'
             : 'Swipe up: both right   left: color right\n'
                   'Swipe right: rank right   down: miss\n'
                   'Double-tap: hear the card, then lock in',

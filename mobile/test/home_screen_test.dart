@@ -8,6 +8,8 @@ import 'package:innersight_mobile/src/collect_settings.dart';
 import 'package:innersight_mobile/src/frame_prep.dart';
 import 'package:innersight_mobile/src/home_screen.dart';
 import 'package:innersight_mobile/src/recognition.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 class _NeverCalledDetector implements CardDetector {
   @override
@@ -36,6 +38,11 @@ class _MemoryCollectSettingsStore implements CollectSettingsStore {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+  });
+
   Future<void> openHomeScreen(
     WidgetTester tester, {
     Future<CardModel> Function() loadCardModel = _loadAtOnce,

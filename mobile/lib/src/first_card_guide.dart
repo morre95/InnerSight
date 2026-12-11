@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'announcer.dart';
@@ -12,6 +13,10 @@ import 'game_controls.dart';
 import 'guessing.dart';
 import 'recognition.dart';
 import 'tts_speaker.dart';
+
+extension on FirstCardPrompt {
+  String get text => textFor(web: kIsWeb);
+}
 
 enum _Step {
   setup('Get ready'),

@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'camera_screen.dart';
 import 'collect_settings.dart';
@@ -46,6 +48,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _hideGamePreviewKey = 'game.hide_camera_preview';
+  late final _preferences = SharedPreferencesAsync();
+  bool _hideGamePreview = true;
+  bool _savingPreview = false;
   int _cardCount = defaultCardCount;
 
   double _minConfidence = defaultMinConfidence;
@@ -117,7 +123,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _model.value = const AsyncSnapshot.waiting();
     try {
       final cardModel = await widget.loadCardModel();
+      final hidePreview = await _readHideGamePreview();
       if (mounted) {
+        _hideGamePreview = hidePreview;
         _model.value = AsyncSnapshot.withData(ConnectionState.done, cardModel);
       }
     } catch (error, stack) {
@@ -125,6 +133,36 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         _model.value = AsyncSnapshot.withError(ConnectionState.done, error);
       }
+    }
+  }
+
+  Future<bool> _readHideGamePreview() async {
+    try {
+      return await _preferences.getBool(_hideGamePreviewKey) ?? true;
+    } catch (error) {
+      debugPrint('Could not read the camera preview preference: $error');
+      return true;
+    }
+  }
+
+  Future<void> _changeHideGamePreview(bool hide) async {
+    setState(() {
+      _hideGamePreview = hide;
+      _savingPreview = true;
+    });
+    try {
+      await _preferences.setBool(_hideGamePreviewKey, hide);
+    } catch (error) {
+      debugPrint('Could not save the camera preview preference: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the camera setting for next time.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingPreview = false);
     }
   }
 
@@ -159,6 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
       config: model.config,
       minConfidence: _minConfidence,
       speaksResult: _speaksResult,
+      hideCameraPreview: _hideGamePreview,
       uploader: _createUploader(),
     ),
   );
@@ -188,9 +227,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Guess the card you hold while blindfolded. The voice reads '
-                  'the card; swipe to say how your guess went, and double-tap '
-                  'to lock it in.',
+                  kIsWeb
+                      ? 'Guess the card you hold while blindfolded. Press Space to hear '
+                            'the card, use the arrow keys to rate your guess, then press Space to lock it in.'
+                      : 'Guess the card you hold while blindfolded. Double-tap to hear '
+                            'the card, swipe to rate your guess, then double-tap to lock it in.',
                   textAlign: TextAlign.center,
                   style: textTheme.bodyMedium,
                 ),
@@ -304,6 +345,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onChanged: (value) => setState(() {
           _minConfidence = value;
         }),
+      ),
+      SwitchListTile(
+        title: const Text('Hide camera preview during games'),
+        subtitle: const Text(
+          'Show a black screen while the camera reads cards.',
+        ),
+        value: _hideGamePreview,
+        onChanged: _savingPreview ? null : _changeHideGamePreview,
       ),
       SwitchListTile(
         title: const Text('Say the result when a game is finished'),

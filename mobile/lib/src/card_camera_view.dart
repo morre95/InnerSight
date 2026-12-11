@@ -46,7 +46,7 @@ class CardCameraView extends StatefulWidget {
   /// Which way the starting camera should face, when available.
   final CameraLensDirection preferredLensDirection;
 
-  /// Covers the live picture during a guided guess while keeping it streaming.
+  /// Covers the live picture while the camera continues to read cards.
   final bool concealCard;
   final EdgeInsets errorPadding;
 
@@ -114,7 +114,9 @@ class CardCameraViewState extends State<CardCameraView>
     if (error is CameraException) {
       if (error.code.contains('AccessDenied') ||
           error.code == 'NotAllowedError') {
-        return 'Allow camera access in your app or browser settings. Then choose Retry Camera.';
+        return kIsWeb
+            ? 'Allow camera access in your browser settings. Then choose Retry Camera.'
+            : 'Allow camera access in your app settings. Then choose Retry Camera.';
       }
       final rawDesc = (error.description ?? '').trim();
       final firstLine = rawDesc.isEmpty

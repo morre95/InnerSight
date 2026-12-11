@@ -308,7 +308,10 @@ void main() {
       await sendFirstRoundAs(tester, '9');
 
       expect(find.text('The token is not valid'), findsOneWidget);
-      expect(find.byTooltip('Not sent. Tap to try again'), findsOneWidget);
+      expect(
+        find.byTooltip('Send failed. Choose the card to try again.'),
+        findsOneWidget,
+      );
 
       uploader.refusal = null;
       await sendFirstRoundAs(tester, '9');

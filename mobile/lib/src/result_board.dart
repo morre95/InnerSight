@@ -87,7 +87,7 @@ class ResultBoard extends StatelessWidget {
             const SizedBox(height: 12),
             if (collector != null) ...[
               Text(
-                'Tap a card the model read wrongly to send it to your server.',
+                'Choose a card the model read wrongly to send it to your server.',
                 style: textTheme.bodySmall,
               ),
               const SizedBox(height: 4),
@@ -221,7 +221,7 @@ class _SendStatusIcon extends StatelessWidget {
         child: Icon(Icons.cloud_done),
       ),
       SendStatus.failed => Tooltip(
-        message: 'Not sent. Tap to try again',
+        message: 'Send failed. Choose the card to try again.',
         child: Icon(
           Icons.error_outline,
           color: Theme.of(context).colorScheme.error,

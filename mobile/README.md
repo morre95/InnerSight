@@ -11,8 +11,12 @@ jsDelivr.
 Choose **Guide me through my first card** on the home screen for a spoken
 walkthrough. Start with a few colored UNO number cards. The guide helps you
 check the camera and sound with a known card, then try one unscored guess.
-During practice, hold the screen or press **R** to hear the current instruction
-again. **Start game** uses the card count and settings chosen on the home screen.
+To repeat a practice instruction, hold the screen in the Android app or press
+**R** in the browser. **Start game** uses the card count and settings chosen on
+the home screen. Games start with the camera preview covered by a black screen
+and an ear icon. To see the live picture, open **Advanced** and turn off
+**Hide camera preview during games** under the confidence slider. The app
+remembers this choice.
 
 ## Run in a browser
 
