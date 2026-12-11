@@ -24,14 +24,16 @@ class GameControls extends StatefulWidget {
     super.key,
     required this.onAnswer,
     required this.onAdvance,
-    this.onRepeat,
+    this.onLongPress,
+    this.onRepeatKey,
     this.focusNode,
     required this.child,
   });
 
   final ValueChanged<GuessOutcome> onAnswer;
   final VoidCallback onAdvance;
-  final VoidCallback? onRepeat;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onRepeatKey;
   final FocusNode? focusNode;
   final Widget child;
 
@@ -52,7 +54,8 @@ class _GameControlsState extends State<GameControls> {
     };
     final isAdvance = event.logicalKey == LogicalKeyboardKey.space;
     final isRepeat =
-        widget.onRepeat != null && event.logicalKey == LogicalKeyboardKey.keyR;
+        widget.onRepeatKey != null &&
+        event.logicalKey == LogicalKeyboardKey.keyR;
     if (outcome == null && !isAdvance && !isRepeat) {
       return KeyEventResult.ignored;
     }
@@ -61,7 +64,7 @@ class _GameControlsState extends State<GameControls> {
       if (outcome != null) {
         widget.onAnswer(outcome);
       } else if (isRepeat) {
-        widget.onRepeat!();
+        widget.onRepeatKey!();
       } else {
         widget.onAdvance();
       }
@@ -85,7 +88,7 @@ class _GameControlsState extends State<GameControls> {
           if (outcome != null) widget.onAnswer(outcome);
         },
         onDoubleTap: widget.onAdvance,
-        onLongPress: widget.onRepeat,
+        onLongPress: widget.onLongPress,
         child: widget.child,
       ),
     );

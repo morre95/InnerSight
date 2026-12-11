@@ -173,7 +173,8 @@ class _FirstCardGuideState extends State<FirstCardGuide> {
         focusNode: _controlsFocus,
         onAdvance: _advance,
         onAnswer: (outcome) => _round?.giveAnswer(outcome),
-        onRepeat: _repeat,
+        onLongPress: _repeat,
+        onRepeatKey: _repeat,
         child: LayoutBuilder(
           builder: (_, constraints) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

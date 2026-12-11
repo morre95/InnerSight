@@ -21,6 +21,7 @@ class CardCameraView extends StatefulWidget {
     required this.config,
     required this.onCards,
     required this.minConfidence,
+    this.onActiveLensChanged,
     this.preferredLensDirection = CameraLensDirection.back,
     this.concealCard = false,
     this.errorPadding = const EdgeInsets.fromLTRB(28, 88, 28, 148),
@@ -45,6 +46,9 @@ class CardCameraView extends StatefulWidget {
 
   /// Which way the starting camera should face, when available.
   final CameraLensDirection preferredLensDirection;
+
+  /// Reports the lens actually opened, or null when the controller is released.
+  final ValueChanged<CameraLensDirection?>? onActiveLensChanged;
 
   /// Covers the live picture while the camera continues to read cards.
   final bool concealCard;
@@ -71,6 +75,23 @@ class CardCameraViewState extends State<CardCameraView>
   int _frameHeight = 1;
 
   bool get hasSeveralCameras => _cameras.length > 1;
+
+  void _setCameraController(CameraController? controller) {
+    if (!mounted) return;
+    final oldLens = _cameraController?.description.lensDirection;
+    setState(() {
+      _cameraController = controller;
+      _cards = const [];
+      if (controller != null) {
+        _frameWidth = 1;
+        _frameHeight = 1;
+        _isInitializing = false;
+        _errorMessage = null;
+      }
+    });
+    final lens = controller?.description.lensDirection;
+    if (lens != oldLens) widget.onActiveLensChanged?.call(lens);
+  }
 
   @override
   void initState() {
@@ -192,14 +213,7 @@ class CardCameraViewState extends State<CardCameraView>
   Future<void> _startCameraInternal(CameraDescription description) async {
     final previous = _cameraController;
     if (previous != null) {
-      if (mounted) {
-        setState(() {
-          _cameraController = null;
-          _cards = const [];
-        });
-      } else {
-        _cameraController = null;
-      }
+      _setCameraController(null);
       await _safeDisposeController(previous);
     }
 
@@ -219,14 +233,7 @@ class CardCameraViewState extends State<CardCameraView>
 
       // Mount CameraPreview first so CameraX's Flutter surface producer attaches
       // cleanly before image analysis starts streaming.
-      setState(() {
-        _cameraController = controller;
-        _cards = const [];
-        _frameWidth = 1;
-        _frameHeight = 1;
-        _isInitializing = false;
-        _errorMessage = null;
-      });
+      _setCameraController(controller);
 
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted || _cameraController != controller) {
@@ -237,7 +244,7 @@ class CardCameraViewState extends State<CardCameraView>
     } catch (error, stack) {
       debugPrint('Start camera error: $error\n$stack');
       if (_cameraController == controller) {
-        _cameraController = null;
+        _setCameraController(null);
       }
       await _safeDisposeController(controller);
       if (!mounted) return;
@@ -327,7 +334,7 @@ class CardCameraViewState extends State<CardCameraView>
         unawaited(
           _enqueueCameraOp(() async {
             final active = _cameraController;
-            _cameraController = null;
+            _setCameraController(null);
             await _safeDisposeController(active);
           }),
         );

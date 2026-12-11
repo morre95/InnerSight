@@ -16,7 +16,9 @@ To repeat a practice instruction, hold the screen in the Android app or press
 the home screen. Games start with the camera preview covered by a black screen
 and an ear icon. To see the live picture, open **Advanced** and turn off
 **Hide camera preview during games** under the confidence slider. The app
-remembers this choice.
+remembers this choice. During an Android game, the icon at the top shows which
+camera is active. Touch and hold the play area to switch cameras or end the
+session. Choose **Keep playing** to dismiss the controls.
 
 ## Run in a browser
 

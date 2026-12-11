@@ -231,19 +231,36 @@ void main() {
   }
 
   group('GameScreen', () {
-    testWidgets('starts on the front camera and can switch to the back', (
+    Future<void> openControls(WidgetTester tester) async {
+      await tester.longPress(find.byType(CardCameraView));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the active lens and requires a hold to switch cameras', (
       tester,
     ) async {
       final platform = await openGame(tester, [_backCamera, _frontCamera]);
 
       expect(platform.opened, ['front']);
       expect(find.byIcon(Icons.hearing), findsOneWidget);
+      expect(find.byIcon(Icons.camera_front), findsOneWidget);
+      expect(find.text('Front camera'), findsOneWidget);
+      expect(find.byIcon(Icons.cameraswitch), findsNothing);
+      expect(find.byIcon(Icons.close), findsNothing);
 
-      await tester.tap(find.byTooltip('Switch camera'));
+      await tester.tap(find.text('Front camera'));
       await tester.pump(kDoubleTapTimeout);
+      expect(platform.opened, ['front']);
+      expect(find.text('End the session'), findsNothing);
+      await openControls(tester);
+      await tester.tap(find.text('Switch camera'));
       await _letCameraWorkFinish(tester);
 
       expect(platform.openCameras.values, ['back']);
+      expect(find.byIcon(Icons.camera_rear), findsOneWidget);
+      expect(find.text('Back camera'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('End the session'), findsNothing);
     });
 
     testWidgets('remembers the camera preview choice and applies it to games', (
@@ -297,6 +314,8 @@ void main() {
       await tester.pumpAndSettle();
       await _letCameraWorkFinish(tester);
       expect(find.byIcon(Icons.hearing), findsNothing);
+      expect(find.text('Front camera'), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsNothing);
       expect(
         tester.widget<CardCameraView>(find.byType(CardCameraView)).concealCard,
         isFalse,
@@ -311,7 +330,58 @@ void main() {
       final platform = await openGame(tester, [_backCamera]);
 
       expect(platform.openCameras.values, ['back']);
+      expect(find.text('Back camera'), findsOneWidget);
+      await openControls(tester);
+      expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Switch camera'))
+            .enabled,
+        isFalse,
+      );
     });
+
+    testWidgets(
+      'keeps the current round on dismiss and shows results when ended deliberately',
+      (tester) async {
+        await openGame(tester, [_frontCamera]);
+        await showCards(tester, [_redSeven]);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await openControls(tester);
+        await tester.tap(find.text('Keep playing'));
+        await tester.pumpAndSettle();
+        expect(find.text('Answer: color right'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(find.text('Card 2 of 10'), findsOneWidget);
+        await openControls(tester);
+        await tester.tap(find.text('End the session'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ResultBoard), findsOneWidget);
+        expect(find.text('red 7'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'clears the lens indicator when the camera closes and restores it on resume',
+      (tester) async {
+        await openGame(tester, [_frontCamera]);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await _letCameraWorkFinish(tester);
+        // Flutter paints again when inactive, before the camera reopens on resume.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pump();
+        expect(find.text('Front camera'), findsNothing);
+        expect(find.text('Camera inactive'), findsOneWidget);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await _letCameraWorkFinish(tester);
+        expect(find.text('Front camera'), findsOneWidget);
+      },
+    );
 
     testWidgets('does not show which card is held up before Space has it '
         'read aloud', (tester) async {

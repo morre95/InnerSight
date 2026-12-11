@@ -19,6 +19,8 @@ import 'result_board.dart';
 import 'round_collector.dart';
 import 'tts_speaker.dart';
 
+enum _GameAction { switchCamera, endSession }
+
 /// The guessing game accepts swipes and arrow keys for answers, and a
 /// double-tap or Space to have the card read aloud and then to lock in.
 class GameScreen extends StatefulWidget {
@@ -55,6 +57,7 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen> {
   final GlobalKey<CardCameraViewState> _cameraView = GlobalKey();
   final TtsSpeaker _speaker = TtsSpeaker();
+  final _activeLens = ValueNotifier<CameraLensDirection?>(null);
 
   late final GuessingSession _session;
   bool _hasEndedEarly = false;
@@ -147,8 +150,52 @@ class _GameScreenState extends State<GameScreen> {
     });
   }
 
+  Future<void> _showGameControls() async {
+    final action = await showModalBottomSheet<_GameAction>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ValueListenableBuilder(
+              valueListenable: _activeLens,
+              builder: (_, lens, _) => ListTile(
+                leading: const Icon(Icons.cameraswitch),
+                title: const Text('Switch camera'),
+                enabled:
+                    lens != null &&
+                    (_cameraView.currentState?.hasSeveralCameras ?? false),
+                onTap: () => Navigator.pop(context, _GameAction.switchCamera),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.close),
+              title: const Text('End the session'),
+              onTap: () => Navigator.pop(context, _GameAction.endSession),
+            ),
+            ListTile(
+              leading: const Icon(Icons.play_arrow),
+              title: const Text('Keep playing'),
+              onTap: () => Navigator.pop(context),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case _GameAction.switchCamera:
+        await _cameraView.currentState?.switchCamera();
+      case _GameAction.endSession:
+        _endEarly();
+      case null:
+        break;
+    }
+  }
+
   @override
   void dispose() {
+    _activeLens.dispose();
     unawaited(_speaker.dispose());
     _collector?.dispose();
     super.dispose();
@@ -168,7 +215,7 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
     // The system back gesture is a swipe from the screen edge, which a
-    // blindfolded player makes by accident; only the close button leaves.
+    // blindfolded player makes by accident. Use the explicit end action.
     return PopScope(
       canPop: false,
       child: Scaffold(
@@ -176,6 +223,7 @@ class _GameScreenState extends State<GameScreen> {
         body: GameControls(
           onAnswer: _giveAnswer,
           onAdvance: _advance,
+          onLongPress: kIsWeb ? null : _showGameControls,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -186,6 +234,9 @@ class _GameScreenState extends State<GameScreen> {
                 minConfidence: widget.minConfidence,
                 concealCard: widget.hideCameraPreview,
                 preferredLensDirection: CameraLensDirection.front,
+                onActiveLensChanged: kIsWeb
+                    ? null
+                    : (lens) => _activeLens.value = lens,
                 onCards: _onCards,
               ),
               SafeArea(
@@ -248,21 +299,49 @@ class _GameScreenState extends State<GameScreen> {
               ],
             ),
           ),
-          IconButton(
-            onPressed: () =>
-                unawaited(_cameraView.currentState?.switchCamera()),
-            icon: const Icon(Icons.cameraswitch),
-            color: Colors.white70,
-            tooltip: 'Switch camera',
-          ),
-          IconButton(
-            onPressed: _endEarly,
-            icon: const Icon(Icons.close),
-            color: Colors.white70,
-            tooltip: 'End the session',
-          ),
+          if (!kIsWeb)
+            _buildCameraIndicator()
+          else ...[
+            IconButton(
+              onPressed: () =>
+                  unawaited(_cameraView.currentState?.switchCamera()),
+              icon: const Icon(Icons.cameraswitch),
+              color: Colors.white70,
+              tooltip: 'Switch camera',
+            ),
+            IconButton(
+              onPressed: _endEarly,
+              icon: const Icon(Icons.close),
+              color: Colors.white70,
+              tooltip: 'End the session',
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildCameraIndicator() {
+    return ValueListenableBuilder(
+      valueListenable: _activeLens,
+      builder: (_, lens, _) {
+        final (icon, label) = switch (lens) {
+          CameraLensDirection.front => (Icons.camera_front, 'Front camera'),
+          CameraLensDirection.back => (Icons.camera_rear, 'Back camera'),
+          CameraLensDirection.external => (Icons.videocam, 'External camera'),
+          null => (Icons.videocam_off_outlined, 'Camera inactive'),
+        };
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Colors.white70),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -275,7 +354,8 @@ class _GameScreenState extends State<GameScreen> {
                   'Press Space to hear the card and again to lock in'
             : 'Swipe up: both right   left: color right\n'
                   'Swipe right: rank right   down: miss\n'
-                  'Double-tap: hear the card, then lock in',
+                  'Double-tap: hear the card, then lock in\n'
+                  'Hold for game controls',
         textAlign: TextAlign.center,
         style: TextStyle(color: Colors.white70, fontSize: 13),
       ),
