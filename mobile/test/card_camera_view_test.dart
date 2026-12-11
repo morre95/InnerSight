@@ -13,6 +13,7 @@ import 'package:innersight_mobile/src/cards.dart';
 import 'package:innersight_mobile/src/example_uploader.dart';
 import 'package:innersight_mobile/src/first_card_prompt.dart';
 import 'package:innersight_mobile/src/frame_prep.dart';
+import 'package:innersight_mobile/src/game_display_preference.dart';
 import 'package:innersight_mobile/src/home_screen.dart';
 import 'package:innersight_mobile/src/result_board.dart';
 import 'package:innersight_mobile/src/game_screen.dart';
@@ -200,6 +201,8 @@ void main() {
     int cardCount = 10,
     ExampleUploader? uploader,
   }) {
+    final dimming = GameDisplayPreference.dimming();
+    addTearDown(dimming.dispose);
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('flutter_tts'),
       (_) async => null,
@@ -212,6 +215,7 @@ void main() {
         config: ModelConfig.defaults(),
         minConfidence: 0.5,
         speaksResult: false,
+        dimDisplay: dimming,
         uploader: uploader,
       ),
       cameras: cameras,
@@ -299,28 +303,102 @@ void main() {
       expect(find.text('End the session'), findsNothing);
     });
 
-    testWidgets('remembers the camera preview choice and applies it to games', (
-      tester,
-    ) async {
+    Future<void> openAdvancedSettings(WidgetTester tester) async {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('flutter_tts'),
         (_) async => null,
       );
-      Future<void> openHome() async {
-        await openScreen(
-          tester,
-          HomeScreen(
-            loadCardModel: () async => (
-              detector: _NeverCalledDetector(),
-              config: ModelConfig.defaults(),
-            ),
+      await openScreen(
+        tester,
+        HomeScreen(
+          loadCardModel: () async => (
+            detector: _NeverCalledDetector(),
+            config: ModelConfig.defaults(),
           ),
-        );
-        await tester.tap(find.text('Advanced'));
-        await tester.pump();
+        ),
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pump();
+    }
+
+    testWidgets('remembers the dimming choice across games and app restarts', (
+      tester,
+    ) async {
+      final dimming = find.widgetWithText(
+        SwitchListTile,
+        'Dim screen during games',
+      );
+      final start = find.text('Start game');
+
+      await openAdvancedSettings(tester);
+      expect(tester.widget<SwitchListTile>(dimming).value, isTrue);
+      for (final enabled in [false, true]) {
+        await tester.ensureVisible(dimming);
+        await tester.tap(dimming);
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox());
+        await openAdvancedSettings(tester);
+        expect(tester.widget<SwitchListTile>(dimming).value, enabled);
+
+        brightnessCalls.clear();
+        await tester.ensureVisible(start);
+        await tester.tap(start);
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.hearing), findsOneWidget);
+        expect(brightnessCalls, enabled ? ['dim'] : isEmpty);
+        await openControls(tester);
+        expect(brightnessCalls, enabled ? ['dim', 'restore'] : isEmpty);
+        await tester.tap(find.text('Keep playing'));
+        await tester.pumpAndSettle();
+        expect(brightnessCalls, enabled ? ['dim', 'restore', 'dim'] : isEmpty);
+        await openControls(tester);
+        await tester.tap(find.text('End the session'));
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('changes dimming from the menu and remembers it in Advanced', (
+      tester,
+    ) async {
+      final toggle = find.widgetWithText(
+        SwitchListTile,
+        'Dim screen during games',
+      );
+      await openAdvancedSettings(tester);
+      await tester.tap(find.text('Start game'));
+      await tester.pumpAndSettle();
+      await showCards(tester, [_redSeven]);
+      final camera = CameraPlatform.instance as _FakeCameraPlatform;
+
+      for (final enabled in [false, true, false]) {
+        await openControls(tester);
+        brightnessCalls.clear();
+        expect(tester.widget<SwitchListTile>(toggle).value, !enabled);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(toggle).value, enabled);
+        expect(brightnessCalls, isEmpty);
+
+        await tester.tap(find.text('Keep playing'));
+        await tester.pumpAndSettle();
+        expect(brightnessCalls, enabled ? ['dim'] : isEmpty);
+        expect(find.text('Card ready'), findsOneWidget);
+        expect(camera.opened, ['front']);
       }
 
-      await openHome();
+      await openControls(tester);
+      await tester.tap(find.text('End the session'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await openAdvancedSettings(tester);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    });
+
+    testWidgets('remembers the camera preview choice and applies it to games', (
+      tester,
+    ) async {
+      await openAdvancedSettings(tester);
       final toggle = find.widgetWithText(
         SwitchListTile,
         'Hide camera preview during games',
@@ -342,7 +420,7 @@ void main() {
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox());
-      await openHome();
+      await openAdvancedSettings(tester);
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
       final start = find.text('Start game');
       await tester.ensureVisible(start);

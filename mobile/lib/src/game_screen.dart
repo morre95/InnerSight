@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'buzzer.dart';
@@ -14,6 +13,7 @@ import 'dim_game_display.dart';
 import 'example_uploader.dart';
 import 'frame_prep.dart';
 import 'game_controls.dart';
+import 'game_display_preference.dart';
 import 'guessing.dart';
 import 'overlay_panel.dart';
 import 'recognition.dart';
@@ -34,6 +34,7 @@ class GameScreen extends StatefulWidget {
     required this.minConfidence,
     required this.speaksResult,
     this.hideCameraPreview = true,
+    required this.dimDisplay,
     this.uploader,
   });
 
@@ -47,6 +48,7 @@ class GameScreen extends StatefulWidget {
   /// Whether the voice says the count of every answer when the game ends.
   final bool speaksResult;
   final bool hideCameraPreview;
+  final GameDisplayPreference dimDisplay;
 
   /// Where the frames of misread cards are sent from the result board. Null
   /// when the misread cards are not collected.
@@ -159,6 +161,8 @@ class _GameScreenState extends State<GameScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
+            if (DimGameDisplay.isSupported)
+              GameDisplaySwitch.dimming(preference: widget.dimDisplay),
             ValueListenableBuilder(
               valueListenable: _activeLens,
               builder: (_, lens, _) => ListTile(
@@ -258,8 +262,13 @@ class _GameScreenState extends State<GameScreen> {
         ),
       ),
     );
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return DimGameDisplay(child: game);
+    if (DimGameDisplay.isSupported) {
+      return ListenableBuilder(
+        listenable: widget.dimDisplay,
+        child: game,
+        builder: (_, child) =>
+            DimGameDisplay(enabled: widget.dimDisplay.enabled, child: child!),
+      );
     }
     return game;
   }

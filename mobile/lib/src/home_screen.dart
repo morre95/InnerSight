@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'camera_screen.dart';
 import 'collect_settings.dart';
 import 'collect_settings_fields.dart';
 import 'detector.dart';
+import 'dim_game_display.dart';
 import 'example_uploader.dart';
 import 'first_card_guide.dart';
+import 'game_display_preference.dart';
 import 'game_screen.dart';
 import 'recognition.dart';
 import 'tts_speaker.dart';
@@ -48,10 +49,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _hideGamePreviewKey = 'game.hide_camera_preview';
-  late final _preferences = SharedPreferencesAsync();
-  bool _hideGamePreview = true;
-  bool _savingPreview = false;
+  final _hideGamePreview = GameDisplayPreference.hidePreview();
+  final _dimDisplay = GameDisplayPreference.dimming();
   int _cardCount = defaultCardCount;
 
   double _minConfidence = defaultMinConfidence;
@@ -123,9 +122,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _model.value = const AsyncSnapshot.waiting();
     try {
       final cardModel = await widget.loadCardModel();
-      final hidePreview = await _readHideGamePreview();
+      await _hideGamePreview.load();
+      if (DimGameDisplay.isSupported) await _dimDisplay.load();
       if (mounted) {
-        _hideGamePreview = hidePreview;
         _model.value = AsyncSnapshot.withData(ConnectionState.done, cardModel);
       }
     } catch (error, stack) {
@@ -136,38 +135,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<bool> _readHideGamePreview() async {
-    try {
-      return await _preferences.getBool(_hideGamePreviewKey) ?? true;
-    } catch (error) {
-      debugPrint('Could not read the camera preview preference: $error');
-      return true;
-    }
-  }
-
-  Future<void> _changeHideGamePreview(bool hide) async {
-    setState(() {
-      _hideGamePreview = hide;
-      _savingPreview = true;
-    });
-    try {
-      await _preferences.setBool(_hideGamePreviewKey, hide);
-    } catch (error) {
-      debugPrint('Could not save the camera preview preference: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save the camera setting for next time.'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _savingPreview = false);
-    }
-  }
-
   @override
   void dispose() {
+    _hideGamePreview.dispose();
+    _dimDisplay.dispose();
     _model.dispose();
     super.dispose();
   }
@@ -197,7 +168,8 @@ class _HomeScreenState extends State<HomeScreen> {
       config: model.config,
       minConfidence: _minConfidence,
       speaksResult: _speaksResult,
-      hideCameraPreview: _hideGamePreview,
+      hideCameraPreview: _hideGamePreview.enabled,
+      dimDisplay: _dimDisplay,
       uploader: _createUploader(),
     ),
   );
@@ -346,14 +318,16 @@ class _HomeScreenState extends State<HomeScreen> {
           _minConfidence = value;
         }),
       ),
-      SwitchListTile(
-        title: const Text('Hide camera preview during games'),
-        subtitle: const Text(
-          'Show a black screen while the camera reads cards.',
-        ),
-        value: _hideGamePreview,
-        onChanged: _savingPreview ? null : _changeHideGamePreview,
+      GameDisplaySwitch(
+        preference: _hideGamePreview,
+        title: 'Hide camera preview during games',
+        subtitle: 'Show a black screen while the camera reads cards.',
       ),
+      if (DimGameDisplay.isSupported)
+        GameDisplaySwitch.dimming(
+          preference: _dimDisplay,
+          subtitle: 'Opening the game menu restores your usual brightness.',
+        ),
       SwitchListTile(
         title: const Text('Say the result when a game is finished'),
         value: _speaksResult,

@@ -1,12 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// Dims the Android window while the playing surface is in the foreground.
 class DimGameDisplay extends StatefulWidget {
-  const DimGameDisplay({super.key, required this.child});
+  const DimGameDisplay({super.key, required this.enabled, required this.child});
 
+  static bool get isSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  final bool enabled;
   final Widget child;
 
   @override
@@ -34,12 +40,22 @@ class _DimGameDisplayState extends State<DimGameDisplay>
   }
 
   @override
+  void didUpdateWidget(DimGameDisplay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled != widget.enabled) {
+      _updateBrightness(WidgetsBinding.instance.lifecycleState);
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _updateBrightness(state);
   }
 
   void _updateBrightness(AppLifecycleState? state) {
-    _setDimmed(_isCurrentRoute && state == AppLifecycleState.resumed);
+    _setDimmed(
+      widget.enabled && _isCurrentRoute && state == AppLifecycleState.resumed,
+    );
   }
 
   void _setDimmed(bool dimmed) {

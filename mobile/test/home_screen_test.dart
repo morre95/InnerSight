@@ -182,6 +182,7 @@ void main() {
       );
       final wasOnAtFirst = tester.widget<SwitchListTile>(resultSwitch).value;
 
+      await tester.ensureVisible(resultSwitch);
       await tester.tap(resultSwitch);
       await tester.pump();
 
