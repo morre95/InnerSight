@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'buzzer.dart';
@@ -9,6 +10,7 @@ import 'card_camera_view.dart';
 import 'card_overlay.dart';
 import 'card_picture.dart';
 import 'cards.dart';
+import 'dim_game_display.dart';
 import 'example_uploader.dart';
 import 'frame_prep.dart';
 import 'game_controls.dart';
@@ -216,7 +218,7 @@ class _GameScreenState extends State<GameScreen> {
     }
     // The system back gesture is a swipe from the screen edge, which a
     // blindfolded player makes by accident. Use the explicit end action.
-    return PopScope(
+    final game = PopScope(
       canPop: false,
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -256,6 +258,10 @@ class _GameScreenState extends State<GameScreen> {
         ),
       ),
     );
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return DimGameDisplay(child: game);
+    }
+    return game;
   }
 
   Widget _buildRoundBanner(GuessingSession session) {

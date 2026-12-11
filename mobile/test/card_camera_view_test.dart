@@ -146,8 +146,10 @@ class _NeverCalledDetector implements CardDetector {
 
 void main() {
   final cameraView = GlobalKey<CardCameraViewState>();
+  final brightnessCalls = <String>[];
 
   setUp(() {
+    brightnessCalls.clear();
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
   });
@@ -157,6 +159,14 @@ void main() {
     Widget screen, {
     List<CameraDescription> cameras = const [_backCamera, _frontCamera],
   }) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('innersight/game_display'),
+      (call) async {
+        brightnessCalls.add(call.method);
+        return null;
+      },
+    );
     final platform = _FakeCameraPlatform(cameras);
     CameraPlatform.instance = platform;
     addTearDown(
@@ -235,6 +245,32 @@ void main() {
       await tester.longPress(find.byType(CardCameraView));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('dims only while the game is visible and active', (
+      tester,
+    ) async {
+      await openGame(tester, [_frontCamera]);
+      expect(brightnessCalls, ['dim']);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(brightnessCalls, ['dim', 'restore']);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(brightnessCalls, ['dim', 'restore', 'dim']);
+
+      brightnessCalls.clear();
+      await openControls(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(brightnessCalls, ['restore']);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(brightnessCalls, ['restore', 'dim']);
+      await tester.pumpWidget(const SizedBox());
+      expect(brightnessCalls, ['restore', 'dim', 'restore']);
+    });
 
     testWidgets('shows the active lens and requires a hold to switch cameras', (
       tester,
@@ -354,11 +390,13 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.space);
         await tester.pump();
         expect(find.text('Card 2 of 10'), findsOneWidget);
+        brightnessCalls.clear();
         await openControls(tester);
         await tester.tap(find.text('End the session'));
         await tester.pumpAndSettle();
         expect(find.byType(ResultBoard), findsOneWidget);
         expect(find.text('red 7'), findsOneWidget);
+        expect(brightnessCalls, ['restore']);
       },
     );
 
@@ -454,6 +492,7 @@ void main() {
 
       expect(find.text('red 7'), findsOneWidget);
       expect(find.byTooltip('Send as a training example'), findsNothing);
+      expect(brightnessCalls, ['dim', 'restore']);
     });
   });
 
