@@ -22,6 +22,8 @@ class CardCameraView extends StatefulWidget {
     required this.onCards,
     required this.minConfidence,
     this.preferredLensDirection = CameraLensDirection.back,
+    this.concealCard = false,
+    this.errorPadding = const EdgeInsets.fromLTRB(28, 88, 28, 148),
   });
 
   /// Finds the cards in every frame. It is not disposed by this view.
@@ -43,6 +45,10 @@ class CardCameraView extends StatefulWidget {
 
   /// Which way the starting camera should face, when available.
   final CameraLensDirection preferredLensDirection;
+
+  /// Covers the live picture during a guided guess while keeping it streaming.
+  final bool concealCard;
+  final EdgeInsets errorPadding;
 
   @override
   State<CardCameraView> createState() => CardCameraViewState();
@@ -106,6 +112,10 @@ class CardCameraViewState extends State<CardCameraView>
 
   String _compactErrorMessage(Object error) {
     if (error is CameraException) {
+      if (error.code.contains('AccessDenied') ||
+          error.code == 'NotAllowedError') {
+        return 'Allow camera access in your app or browser settings. Then choose Retry Camera.';
+      }
       final rawDesc = (error.description ?? '').trim();
       final firstLine = rawDesc.isEmpty
           ? 'Please grant camera permission and try again.'
@@ -350,7 +360,7 @@ class CardCameraViewState extends State<CardCameraView>
     if (_errorMessage != null) {
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 88, 28, 148),
+          padding: widget.errorPadding,
           child: Center(
             child: SingleChildScrollView(
               child: Column(
@@ -400,14 +410,21 @@ class CardCameraViewState extends State<CardCameraView>
       );
     }
 
-    final overlay = CustomPaint(
-      painter: CardOverlayPainter(
-        cards: _cards,
-        frameWidth: _frameWidth,
-        frameHeight: _frameHeight,
-        mirrorHorizontal: _isFacingPlayer(controller),
-      ),
-    );
+    final overlay = widget.concealCard
+        ? const ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: Icon(Icons.hearing, size: 48, color: Colors.white70),
+            ),
+          )
+        : CustomPaint(
+            painter: CardOverlayPainter(
+              cards: _cards,
+              frameWidth: _frameWidth,
+              frameHeight: _frameHeight,
+              mirrorHorizontal: _isFacingPlayer(controller),
+            ),
+          );
 
     if (kIsWeb) {
       // The browser delivers an upright frame. Giving the video its actual

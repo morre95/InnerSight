@@ -8,6 +8,12 @@ board is sent to the server whose address you entered. The app stores no
 pictures itself. The app downloads the model and loads ONNX Runtime Web from
 jsDelivr.
 
+Choose **Guide me through my first card** on the home screen for a spoken
+walkthrough. Start with a few colored UNO number cards. The guide helps you
+check the camera and sound with a known card, then try one unscored guess.
+During practice, hold the screen or press **R** to hear the current instruction
+again. **Start game** uses the card count and settings chosen on the home screen.
+
 ## Run in a browser
 
 Android and web share the same model. Follow [Train the detector](../README.md#train-the-detector)
@@ -24,7 +30,8 @@ Camera access requires browser permission and a secure context such as HTTPS
 or localhost. The game prefers the front camera when the browser identifies it.
 The web app plays bundled voice clips. If the spoken phrases change, regenerate
 the clips from the repository root with `uv run python scripts/export_web_speech.py`.
-The export uses Pocket TTS and requires `ffmpeg`.
+The export uses Pocket TTS and `ffmpeg`. It also runs a Dart helper in
+`mobile/` to include the guide's on-screen instructions in the recording.
 
 ## Build for GitHub Pages
 

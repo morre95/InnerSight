@@ -11,7 +11,10 @@ import 'package:innersight_mobile/src/card_camera_view.dart';
 import 'package:innersight_mobile/src/card_picture.dart';
 import 'package:innersight_mobile/src/cards.dart';
 import 'package:innersight_mobile/src/example_uploader.dart';
+import 'package:innersight_mobile/src/first_card_prompt.dart';
 import 'package:innersight_mobile/src/frame_prep.dart';
+import 'package:innersight_mobile/src/home_screen.dart';
+import 'package:innersight_mobile/src/result_board.dart';
 import 'package:innersight_mobile/src/game_screen.dart';
 import 'package:innersight_mobile/src/recognition.dart';
 
@@ -32,6 +35,7 @@ class _FakeCameraPlatform extends CameraPlatform {
   _FakeCameraPlatform(this.cameras);
 
   final List<CameraDescription> cameras;
+  bool denyPermission = false;
 
   /// The name of every camera that is open now, by its id.
   final Map<int, String> openCameras = {};
@@ -52,6 +56,7 @@ class _FakeCameraPlatform extends CameraPlatform {
     CameraDescription cameraDescription,
     MediaSettings? mediaSettings,
   ) async {
+    if (denyPermission) throw CameraException('CameraAccessDenied', 'Denied');
     final cameraId = opened.length;
     opened.add(cameraDescription.name);
     openCameras[cameraId] = cameraDescription.name;
@@ -196,8 +201,11 @@ void main() {
     );
   }
 
-  /// Holds a red 7 up to the camera of the game until it has settled.
-  Future<void> holdUpRedSeven(WidgetTester tester) async {
+  /// Delivers enough frames for the reading (or absence) to settle.
+  Future<void> showCards(
+    WidgetTester tester,
+    List<RecognizedCard> cards,
+  ) async {
     final view = tester.widget<CardCameraView>(find.byType(CardCameraView));
     final frame = PreparedFrame(
       rgbBytes: Uint8List.fromList([255, 0, 0]),
@@ -210,7 +218,7 @@ void main() {
       padTop: 0,
     );
     for (var i = 0; i < stableFrameCount; i++) {
-      view.onCards(frame, [_redSeven], 0);
+      view.onCards(frame, cards, 0);
     }
     await tester.pump();
   }
@@ -241,7 +249,7 @@ void main() {
     testWidgets('does not show which card is held up before Space has it '
         'read aloud', (tester) async {
       await openGame(tester, [_frontCamera]);
-      await holdUpRedSeven(tester);
+      await showCards(tester, [_redSeven]);
 
       expect(find.text('Card ready'), findsOneWidget);
 
@@ -255,7 +263,7 @@ void main() {
       tester,
     ) async {
       await openGame(tester, [_frontCamera]);
-      await holdUpRedSeven(tester);
+      await showCards(tester, [_redSeven]);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
 
       const answers = [
@@ -282,7 +290,7 @@ void main() {
     ) async {
       final uploader = _RememberingUploader();
       await openGame(tester, [_frontCamera], cardCount: 1, uploader: uploader);
-      await holdUpRedSeven(tester);
+      await showCards(tester, [_redSeven]);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
@@ -301,7 +309,7 @@ void main() {
 
     testWidgets('offers to send no round when not collecting', (tester) async {
       await openGame(tester, [_frontCamera], cardCount: 1);
-      await holdUpRedSeven(tester);
+      await showCards(tester, [_redSeven]);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
@@ -309,6 +317,151 @@ void main() {
 
       expect(find.text('red 7'), findsOneWidget);
       expect(find.byTooltip('Send as a training example'), findsNothing);
+    });
+  });
+
+  group('Guided first card', () {
+    Future<_FakeCameraPlatform> openGuide(
+      WidgetTester tester,
+      List<String> spoken,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flutter_tts'),
+        (call) async {
+          if (call.method == 'speak') {
+            final args = call.arguments;
+            spoken.add(args is Map ? args['text'] as String : args as String);
+          }
+          return null;
+        },
+      );
+      final platform = await openScreen(
+        tester,
+        HomeScreen(
+          loadCardModel: () async => (
+            detector: _NeverCalledDetector(),
+            config: ModelConfig.defaults(),
+          ),
+        ),
+      );
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(3);
+      await tester.pump();
+      await tester.tap(find.text('Guide me through my first card'));
+      await tester.pumpAndSettle();
+      expect(platform.openCameras, isEmpty);
+      expect(spoken.last, FirstCardPrompt.setup.text);
+      return platform;
+    }
+
+    Future<void> warmUp(WidgetTester tester) async {
+      await tester.tap(find.text('Open camera'));
+      await _letCameraWorkFinish(tester);
+      await showCards(tester, [_redSeven]);
+      expect(find.textContaining('red seven. Take that card'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(find.text('Try a known card'), findsOneWidget);
+      await showCards(tester, []);
+      expect(find.text('Shuffle your cards'), findsOneWidget);
+    }
+
+    testWidgets(
+      'speaks each step, accepts a changed answer then starts a fresh game',
+      (tester) async {
+        final spoken = <String>[];
+        final platform = await openGuide(tester, spoken);
+        await warmUp(tester);
+        await tester.tap(find.text('I’m ready'));
+        await tester.pump(kDoubleTapTimeout);
+        expect(spoken.last, FirstCardPrompt.draw.text);
+        await showCards(tester, [_redSeven]);
+        expect(spoken.last, 'Card ready. ${FirstCardPrompt.guess.text}');
+        expect(
+          tester
+              .widget<CardCameraView>(find.byType(CardCameraView))
+              .concealCard,
+          isTrue,
+        );
+        final count = spoken.length;
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+        await tester.pump();
+        expect(spoken.length, count + 1);
+        expect(spoken.last, spoken[count - 1]);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(spoken.last, 'red seven. ${FirstCardPrompt.answer.text}');
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        expect(spoken.last, 'miss. ${FirstCardPrompt.confirm.text}');
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pump();
+        expect(spoken.last, 'color right. ${FirstCardPrompt.confirm.text}');
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await _letCameraWorkFinish(tester);
+
+        expect(spoken.last, FirstCardPrompt.finished.text);
+        expect(platform.openCameras, isEmpty);
+        expect(find.byType(ResultBoard), findsNothing);
+        await tester.tap(find.text('Start game'));
+        await tester.pumpAndSettle();
+        await _letCameraWorkFinish(tester);
+        expect(find.text('Card 1 of 3'), findsOneWidget);
+      },
+    );
+
+    testWidgets('can repeat, reveal, answer, lock in and replay using touch', (
+      tester,
+    ) async {
+      final spoken = <String>[];
+      await openGuide(tester, spoken);
+      await warmUp(tester);
+      final surface = find.byType(CardCameraView);
+      final point = tester.getCenter(surface);
+      Future<void> doubleTap() async {
+        await tester.tapAt(point);
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tapAt(point);
+        await tester.pump(kDoubleTapTimeout);
+      }
+
+      await doubleTap();
+      await showCards(tester, [_redSeven]);
+      final count = spoken.length;
+      await tester.longPressAt(point);
+      await tester.pump();
+      expect(spoken.length, count + 1);
+      expect(spoken.last, spoken[count - 1]);
+      await doubleTap();
+      await tester.dragFrom(point, const Offset(0, -90));
+      await tester.pump();
+      expect(spoken.last, 'both right. ${FirstCardPrompt.confirm.text}');
+      await doubleTap();
+      await tester.tap(find.text('Practice again'));
+      await _letCameraWorkFinish(tester);
+      expect(find.text('Try a known card'), findsOneWidget);
+      expect(spoken.last, FirstCardPrompt.warmup.text);
+    });
+
+    testWidgets('recovers in the guide after camera access was denied', (
+      tester,
+    ) async {
+      final platform = await openGuide(tester, []);
+      platform.denyPermission = true;
+      await tester.tap(find.text('Open camera'));
+      await _letCameraWorkFinish(tester);
+      expect(
+        find.textContaining(
+          'Allow camera access in your app or browser settings',
+        ),
+        findsOneWidget,
+      );
+      platform.denyPermission = false;
+      await tester.tap(find.text('Retry Camera'));
+      await tester.pump(kDoubleTapTimeout);
+      await _letCameraWorkFinish(tester);
+      expect(platform.openCameras.values, ['front']);
+      await showCards(tester, [_redSeven]);
+      expect(find.textContaining('red seven. Take that card'), findsOneWidget);
     });
   });
 

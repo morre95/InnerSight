@@ -1,6 +1,7 @@
 """Generate the browser's announcement clips using the desktop game's voice."""
 
 import json
+import re
 import subprocess
 import wave
 from pathlib import Path
@@ -32,6 +33,15 @@ MAX_CARD_COUNT = 50
 
 
 def phrases() -> list[str]:
+    guide = subprocess.run(
+        ["dart", "tool/first_card_phrases.dart"],
+        cwd=OUTPUT.parents[1],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    if not guide.stdout.strip():
+        raise ValueError("The first-card guide has no speech prompts")
     prompts = (
         READY_PHRASE,
         CARD_READY_PHRASE,
@@ -44,9 +54,15 @@ def phrases() -> list[str]:
         CORRECTION_PHRASE,
         TOO_CLOSE_PHRASE,
         SESSION_FINISHED_PHRASE,
+        *guide.stdout.splitlines(),
     )
     return sorted(
-        {part.strip().lower() for prompt in prompts for part in prompt.split(".")}
+        {
+            part.strip().lower()
+            for prompt in prompts
+            for part in re.split(r"[.,?]", prompt)
+            if part.strip()
+        }
         | {spoken_name(card).lower() for card in (*DECK, CARD_BACK)}
         | {outcome.value for outcome in GuessOutcome}
         | {move.lower() for move in CardMove}

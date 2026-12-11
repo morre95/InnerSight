@@ -219,8 +219,8 @@ class GuessingSession {
       say(revealFirstPhrase);
       return;
     }
-    say(outcome.phrase);
     _answer = outcome;
+    say(outcome.phrase);
   }
 
   /// Takes the round one step on; returns the round if that ended it, and

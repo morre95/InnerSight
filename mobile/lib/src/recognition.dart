@@ -20,6 +20,9 @@ abstract interface class CardDetector {
   });
 }
 
+/// The detector that finds the cards, and the ranks and wording of its model.
+typedef CardModel = ({CardDetector detector, ModelConfig config});
+
 /// Detects every card in [frame] and classifies its color.
 ///
 /// Mirrors `recognize_cards` in `src/innersight/recognition.py`. The move a

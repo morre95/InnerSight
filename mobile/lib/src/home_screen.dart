@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'camera_screen.dart';
-import 'cards.dart';
 import 'collect_settings.dart';
 import 'collect_settings_fields.dart';
 import 'detector.dart';
 import 'example_uploader.dart';
+import 'first_card_guide.dart';
 import 'game_screen.dart';
 import 'recognition.dart';
 import 'tts_speaker.dart';
+
+export 'recognition.dart' show CardModel;
 
 const int defaultCardCount = 10;
 const int maxCardCount = 50;
@@ -18,9 +20,6 @@ const int maxCardCount = 50;
 const double defaultMinConfidence = 0.50;
 const double lowestMinConfidence = 0.20;
 const double highestMinConfidence = 0.90;
-
-/// The detector that finds the cards, and the ranks and wording of its model.
-typedef CardModel = ({CardDetector detector, ModelConfig config});
 
 /// Loads the model that is packed with the app.
 Future<CardModel> loadPackedCardModel() async {
@@ -60,8 +59,9 @@ class _HomeScreenState extends State<HomeScreen> {
   CollectSettings? _collectSettings;
 
   /// Loaded once and kept for as long as the app runs, as loading is slow.
-  CardModel? _cardModel;
-  String? _loadError;
+  final _model = ValueNotifier<AsyncSnapshot<CardModel>>(
+    const AsyncSnapshot.waiting(),
+  );
 
   @override
   void initState() {
@@ -114,23 +114,54 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadCardModel() async {
-    setState(() {
-      _loadError = null;
-    });
+    _model.value = const AsyncSnapshot.waiting();
     try {
       final cardModel = await widget.loadCardModel();
-      if (!mounted) return;
-      setState(() {
-        _cardModel = cardModel;
-      });
+      if (mounted) {
+        _model.value = AsyncSnapshot.withData(ConnectionState.done, cardModel);
+      }
     } catch (error, stack) {
       debugPrint('Card model load error: $error\n$stack');
-      if (!mounted) return;
-      setState(() {
-        _loadError = 'The card model could not be loaded.';
-      });
+      if (mounted) {
+        _model.value = AsyncSnapshot.withError(ConnectionState.done, error);
+      }
     }
   }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openGuide() async {
+    TtsSpeaker.enableBrowserAudio();
+    final route = MaterialPageRoute<bool>(
+      builder: (_) => ValueListenableBuilder(
+        valueListenable: _model,
+        builder: (_, model, _) => FirstCardGuide(
+          model: model,
+          retryModel: _loadCardModel,
+          minConfidence: _minConfidence,
+        ),
+      ),
+    );
+    final startGame = await Navigator.of(context).push(route);
+    // Let the guide release its camera and voice before starting the game.
+    await route.completed;
+    if (mounted && startGame == true) _startGame(_model.value.requireData);
+  }
+
+  void _startGame(CardModel model) => _open(
+    GameScreen(
+      cardCount: _cardCount,
+      detector: model.detector,
+      config: model.config,
+      minConfidence: _minConfidence,
+      speaksResult: _speaksResult,
+      uploader: _createUploader(),
+    ),
+  );
 
   void _open(Widget screen) {
     TtsSpeaker.enableBrowserAudio();
@@ -180,7 +211,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   }),
                 ),
                 const SizedBox(height: 16),
-                ..._buildStartControls(textTheme),
+                OutlinedButton.icon(
+                  onPressed: _openGuide,
+                  icon: const Icon(Icons.record_voice_over_outlined),
+                  label: const Text('Guide me through my first card'),
+                ),
+                const SizedBox(height: 8),
+                ValueListenableBuilder(
+                  valueListenable: _model,
+                  builder: (_, model, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _buildStartControls(textTheme, model),
+                  ),
+                ),
               ],
             ),
           ),
@@ -191,21 +234,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// The buttons that open a screen, or what stands in for them while the
   /// model is loading or could not be loaded.
-  List<Widget> _buildStartControls(TextTheme textTheme) {
-    final cardModel = _cardModel;
+  List<Widget> _buildStartControls(
+    TextTheme textTheme,
+    AsyncSnapshot<CardModel> model,
+  ) {
+    final cardModel = model.data;
     if (cardModel != null) {
       return [
         FilledButton.icon(
-          onPressed: () => _open(
-            GameScreen(
-              cardCount: _cardCount,
-              detector: cardModel.detector,
-              config: cardModel.config,
-              minConfidence: _minConfidence,
-              speaksResult: _speaksResult,
-              uploader: _createUploader(),
-            ),
-          ),
+          onPressed: () => _startGame(cardModel),
           icon: const Icon(Icons.play_arrow),
           label: const Text('Start game'),
         ),
@@ -220,10 +257,10 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_showsAdvanced) ..._buildAdvancedControls(textTheme, cardModel),
       ];
     }
-    if (_loadError != null) {
+    if (model.hasError) {
       return [
         Text(
-          _loadError!,
+          'The card model could not be loaded.',
           textAlign: TextAlign.center,
           style: textTheme.bodyMedium,
         ),

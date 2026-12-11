@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'buzzer.dart';
 import 'card_camera_view.dart';
@@ -12,27 +11,13 @@ import 'card_picture.dart';
 import 'cards.dart';
 import 'example_uploader.dart';
 import 'frame_prep.dart';
+import 'game_controls.dart';
 import 'guessing.dart';
 import 'overlay_panel.dart';
 import 'recognition.dart';
 import 'result_board.dart';
 import 'round_collector.dart';
 import 'tts_speaker.dart';
-
-/// A drag shorter than this many logical pixels is not a swipe.
-const double minSwipeDistance = 48;
-
-/// The answer a swipe gives: up both right, left color right, right rank
-/// right, down miss. Returns null when the drag is too short to be a swipe.
-GuessOutcome? swipeOutcome(Offset swipe) {
-  if (swipe.distance < minSwipeDistance) {
-    return null;
-  }
-  if (swipe.dx.abs() > swipe.dy.abs()) {
-    return swipe.dx < 0 ? GuessOutcome.colorRight : GuessOutcome.rankRight;
-  }
-  return swipe.dy < 0 ? GuessOutcome.bothRight : GuessOutcome.miss;
-}
 
 /// The guessing game accepts swipes and arrow keys for answers, and a
 /// double-tap or Space to have the card read aloud and then to lock in.
@@ -70,7 +55,6 @@ class _GameScreenState extends State<GameScreen> {
   final TtsSpeaker _speaker = TtsSpeaker();
 
   late final GuessingSession _session;
-  Offset _swipe = Offset.zero;
   bool _hasEndedEarly = false;
 
   /// The card of the round being played, cut from the frame it was last read
@@ -133,37 +117,10 @@ class _GameScreenState extends State<GameScreen> {
     });
   }
 
-  void _onSwipeEnd(DragEndDetails details) {
-    final outcome = swipeOutcome(_swipe);
-    if (outcome != null) _giveAnswer(outcome);
-  }
-
   void _giveAnswer(GuessOutcome outcome) {
     setState(() {
       _session.giveAnswer(outcome);
     });
-  }
-
-  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    final outcome = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowUp => GuessOutcome.bothRight,
-      LogicalKeyboardKey.arrowLeft => GuessOutcome.colorRight,
-      LogicalKeyboardKey.arrowRight => GuessOutcome.rankRight,
-      LogicalKeyboardKey.arrowDown => GuessOutcome.miss,
-      _ => null,
-    };
-    final isAdvance = event.logicalKey == LogicalKeyboardKey.space;
-    if (outcome == null && !isAdvance) return KeyEventResult.ignored;
-
-    if (event is KeyDownEvent) {
-      if (outcome != null) {
-        _giveAnswer(outcome);
-      } else {
-        _advance();
-      }
-    }
-    // Consume game keys, including repeats, so the browser doesn't scroll.
-    return KeyEventResult.handled;
   }
 
   void _advance() {
@@ -214,40 +171,33 @@ class _GameScreenState extends State<GameScreen> {
       canPop: false,
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: Focus(
-          autofocus: true,
-          onKeyEvent: _onKeyEvent,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onPanStart: (_) => _swipe = Offset.zero,
-            onPanUpdate: (details) => _swipe += details.delta,
-            onPanEnd: _onSwipeEnd,
-            onDoubleTap: _advance,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CardCameraView(
-                  key: _cameraView,
-                  detector: widget.detector,
-                  config: widget.config,
-                  minConfidence: widget.minConfidence,
-                  preferredLensDirection: CameraLensDirection.front,
-                  onCards: _onCards,
-                ),
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _buildRoundBanner(session),
-                        _buildControlHints(),
-                      ],
-                    ),
+        body: GameControls(
+          onAnswer: _giveAnswer,
+          onAdvance: _advance,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CardCameraView(
+                key: _cameraView,
+                detector: widget.detector,
+                config: widget.config,
+                minConfidence: widget.minConfidence,
+                preferredLensDirection: CameraLensDirection.front,
+                onCards: _onCards,
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildRoundBanner(session),
+                      _buildControlHints(),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:innersight_mobile/src/cards.dart';
 import 'package:innersight_mobile/src/collect_settings.dart';
@@ -76,6 +77,36 @@ void main() {
       expect(find.text('Loading the card model...'), findsOneWidget);
       expect(find.text('Start game'), findsNothing);
     });
+
+    testWidgets(
+      'can read the guide and retry a failed model load without leaving it',
+      (tester) async {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('flutter_tts'),
+          (_) async => null,
+        );
+        final loading = Completer<CardModel>();
+        var attempts = 0;
+        await openHomeScreen(
+          tester,
+          loadCardModel: () => ++attempts == 1 ? loading.future : _loadAtOnce(),
+        );
+        await tester.tap(find.text('Guide me through my first card'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Get ready'), findsOneWidget);
+        expect(find.text('Loading the card model...'), findsOneWidget);
+        loading.completeError(StateError('no model'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Try again'));
+        await tester.pumpAndSettle();
+        expect(find.text('Open camera'), findsOneWidget);
+        await tester.tap(find.byTooltip('Exit guide'));
+        await tester.pumpAndSettle();
+        expect(find.text('Start game'), findsOneWidget);
+        expect(attempts, 2);
+      },
+    );
 
     testWidgets('offers a game once the model is loaded', (tester) async {
       await openHomeScreen(tester);
