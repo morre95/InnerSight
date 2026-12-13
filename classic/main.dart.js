@@ -96881,7 +96881,7 @@ s.toString
 A.ex(s,!1).lk(A.uX(new A.asG(a),!1,null,t.H))},
 aon(){var s=this.c
 s.toString
-A.b3d("Copyright \xa9 2026 Erik Mor\xe9n","InnerSight",A.b([B.Yw,new A.Og(new A.asH(),A.fL("https://github.com/morre95/InnerSight/releases/tag/v0.1.6",0,null),B.jo,null)],t.p),s)},
+A.b3d("Copyright \xa9 2026 Erik Mor\xe9n","InnerSight",A.b([B.Yw,new A.Og(new A.asH(),A.fL("https://github.com/morre95/InnerSight/releases/tag/v0.1.7",0,null),B.jo,null)],t.p),s)},
 J(a){var s=this,r=null,q=A.R(a).ok,p=A.bj("InnerSight",r,r,r,q.e,B.aV,r),o=A.bj("Guess the card you hold while blindfolded. Press Space to hear the card, use the arrow keys to rate your guess, then press Space to lock it in.",r,r,r,q.z,B.aV,r),n=s.f,m=""+n,l=A.bj(m+" cards",r,r,r,q.r,B.aV,r)
 n=A.aK8(49,m,50,1,new A.asL(s),n)
 return A.nL(r,r,A.ix(!0,A.f3(A.akQ(A.ep(A.b([p,B.mj,o,B.T1,l,n,B.mh,new A.P4(!0,s.gal7(),r,r,r,r,r,r,!1,r,!0,r,new A.WH(B.Yz,B.IB,r,r,r),r),B.mj,new A.fe(s.Q,new A.asM(s,q),r,r,t.Pf)],t.p),B.bq,B.T,B.as),B.HF),r,r),B.ag,!0),r)},
