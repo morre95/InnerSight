@@ -1,9 +1,8 @@
 {
-  "input_size": 640,
+  "input_size": 320,
   "output_shape": [
     1,
-    22,
-    8400
+    22
   ],
   "ranks": [
     "0",

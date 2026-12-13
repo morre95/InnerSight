@@ -46,7 +46,7 @@ globalThis.innerSightSpeech = (() => {
   }
 
   function clipKeys(phrase, index) {
-    return phrase.toLowerCase().split(/[.,]/).map(part => part.trim())
+    return phrase.toLowerCase().split(/[.,?]/).map(part => part.trim())
       .filter(Boolean).flatMap(part => {
         if (Object.hasOwn(index, part)) return [part];
         // The final score includes a spoken outcome followed by its count.
