@@ -14,7 +14,7 @@ On Linux, speech also needs the PortAudio system library (`portaudio` on Arch, `
 on Debian and Ubuntu).
 
 [Try the web app](https://morre95.github.io/InnerSight/) or download
-[the v0.1.6 model files](https://github.com/morre95/InnerSight/releases/tag/v0.1.6).
+[the v0.1.7 model files](https://github.com/morre95/InnerSight/releases/tag/v0.1.7).
 For local recognition, place `card.onnx` and `model_config.json` together in
 `mobile/assets/models/`. You can also [train the detector](#train-the-detector).
 Recording and reviewing cards work without the model. Versions through v0.1.5
@@ -78,8 +78,9 @@ early loses nothing.
 From the repository root, start with the original recordings. The training command
 reads only the `train` split. The last position of each card stays in `valid`.
 Images stay local. The network learns where a card is and how to read its rank
-from a crop. It also learns to reject empty frames. During training, cards turn
-through 180 degrees and tilt slightly. Mirroring would make the digits unrealistic.
+from a crop. It also learns to reject empty frames. During training, cards tilt
+up to 38 degrees in either direction from upright or upside down. The trainer
+keeps all four rotated corners inside the target box and the frame.
 
 ```bash
 uv run python -m training.train --dataset datasets/own-cards --output runs/cards

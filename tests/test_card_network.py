@@ -64,3 +64,27 @@ def test_collected_examples_are_opt_in_and_cannot_pull_in_validation(tmp_path: P
     data.write_example("valid", "red_skip_inbox_789", image, [card])
     frames = load_frames([tmp_path], "train", size=64, include_collected=True)
     assert frames.ranks.tolist() == [10, 10]
+
+
+def test_training_keeps_the_whole_tilted_card_inside_its_box_and_frame() -> None:
+    from training.frames import Frames
+    from training.train import augment
+
+    # A tall red card on black. Its box becomes nearly square at a large tilt.
+    images = torch.zeros((32, 3, 96, 96), dtype=torch.uint8)
+    images[:, 0, 12:84, 36:60] = 255
+    frames = Frames(images, torch.full((32,), 7), torch.tensor([[0.5, 0.5, 0.25, 0.75]] * 32))
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(42)
+        batch = augment(frames)
+
+    assert (batch.boxes[:, 2] > 0.8 * batch.boxes[:, 3]).any()
+    for image, box in zip(batch.images, batch.boxes, strict=True):
+        cx, cy, width, height = (box * 96).tolist()
+        assert 0 <= cx - width / 2 < cx + width / 2 <= 96
+        assert 0 <= cy - height / 2 < cy + height / 2 <= 96
+        # Check the label against the visible pixels, allowing for blur at the edges.
+        y, x = torch.where(image[0] - image[1] > 0.35)
+        assert x.numel() > 0
+        assert (x + 0.5 - cx).abs().max() <= width / 2 + 3
+        assert (y + 0.5 - cy).abs().max() <= height / 2 + 3

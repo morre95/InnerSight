@@ -24,22 +24,27 @@ def augment(frames: Frames) -> Frames:
     count = len(images)
     device = images.device
     params = torch.rand(count, 7, device=device) * 2 - 1
-    angle = params[:, 0] * math.radians(15)
+    angle = params[:, 0] * math.radians(38)
     scale = 1.15 + params[:, 1:2] * 0.43
     direction = torch.where(params[:, 2] < 0, -1, 1)
     c, s = angle.cos() * direction, angle.sin() * direction
     rotation = torch.stack([c, -s, s, c], dim=1).view(-1, 2, 2)
+    # The guide labels were axis aligned. Cover all four rotated corners.
+    envelope = (rotation.abs() @ boxes[:, 2:, None]).squeeze(-1)
+    scale = torch.minimum(scale, 0.96 / envelope.amax(dim=1, keepdim=True).clamp(min=0.01))
     transform = rotation / scale[:, :, None]
     centers = torch.where((ranks < 0)[:, None], 0.5, boxes[:, :2])
-    sizes = boxes[:, 2:] * scale
+    sizes = envelope * scale
     target = centers + params[:, 3:5] * 0.12
-    margin = sizes * 0.35
+    margin = sizes * 0.5
     target = target.clamp(margin, 1 - margin)
     target = torch.where((ranks < 0)[:, None], centers, target)
     shift = (2 * centers - 1)[:, :, None] - transform @ (2 * target - 1)[:, :, None]
     matrix = torch.cat((transform, shift), dim=2)
     grid = F.affine_grid(matrix, images.shape, align_corners=False)
-    images = F.grid_sample(images.float() / 255, grid, align_corners=False)
+    # Match the gray letterbox where rotation exposes the outer frame.
+    images = F.grid_sample(images.float() / 255 - 114 / 255, grid, align_corners=False)
+    images = images + 114 / 255
     # Out-of-focus cards and dim rooms are common on the front camera.
     blurred = F.avg_pool2d(images, 7, stride=1, padding=3)
     mix = (torch.rand(count, 1, 1, 1, device=device) * 3 - 1.9).clamp(0, 1)
