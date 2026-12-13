@@ -85,9 +85,12 @@ void main() {
         loadCardModel: () async => throw StateError('no model'),
       );
       await openAdvanced(tester);
-      await tester.tap(find.text('Source and licenses'));
+      await tester.tap(find.text('About'));
       await tester.pumpAndSettle();
 
+      expect(appBuildName, isNotNull);
+      expect(find.text('InnerSight v$appBuildName'), findsOneWidget);
+      expect(find.text('Check for updates'), findsOneWidget);
       expect(find.textContaining('MIT License'), findsOneWidget);
       expect(
         tester.widget<Link>(find.byType(Link)).uri.toString(),
@@ -109,7 +112,7 @@ void main() {
       expect(find.text('Loading the card model...'), findsOneWidget);
       expect(find.text('Start game'), findsNothing);
       await openAdvanced(tester);
-      expect(find.text('Source and licenses'), findsOneWidget);
+      expect(find.text('About'), findsOneWidget);
     });
 
     testWidgets(
@@ -183,7 +186,7 @@ void main() {
 
       expect(find.text('Read a card when 50% sure'), findsNothing);
       expect(find.text('Just read cards aloud'), findsNothing);
-      expect(find.text('Source and licenses'), findsNothing);
+      expect(find.text('About'), findsNothing);
     });
 
     testWidgets('shows the confidence and reading aloud under Advanced', (
@@ -196,7 +199,7 @@ void main() {
 
       expect(find.text('Read a card when 50% sure'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('Source and licenses')).dy,
+        tester.getTopLeft(find.text('About')).dy,
         greaterThan(
           tester.getBottomLeft(find.text('Just read cards aloud')).dy,
         ),
@@ -311,7 +314,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Just read cards aloud'), findsNothing);
-      expect(find.text('Source and licenses'), findsNothing);
+      expect(find.text('About'), findsNothing);
     });
   });
 }

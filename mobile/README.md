@@ -20,6 +20,11 @@ remembers this choice. During an Android game, the icon at the top shows which
 camera is active. Touch and hold the play area to switch cameras or end the
 session. Choose **Keep playing** to dismiss the controls.
 
+Open **Advanced → About** to see the running version, even offline. **Check for
+updates** asks GitHub for the latest stable release and links to it if newer.
+The check runs only when you tap the button. A development build can have the
+same version number as a release, so About labels it separately.
+
 A gray outline means the app recognized the number or symbol but couldn't
 tell the color. The confidence slider only affects the number or symbol.
 If yellow looks green or the outline stays gray, try lighting the front of
@@ -57,18 +62,24 @@ and the license to the matching release. The training checkpoint `card.pt` is
 optional. Use a fresh build directory and verify the bundle contains only the
 new detector. Keep camera frames, upload tokens and signing keys private.
 
-From `mobile/` in the tagged checkout, set the source link before building.
-For forks, use the public release URL of your own repository.
+Use Flutter 3.47 or newer. About reads the version compiled into the app.
+Before tagging, update `version` in `mobile/pubspec.yaml` and increment the
+Android build number after `+`. Local builds use that version by default.
+For releases, derive the build name and matching source link from the same
+`vX.Y.Z` tag. Run these commands from `mobile/` in the tagged checkout.
+For forks, use your own GitHub repository.
 
 ```sh
-release_tag=$(git describe --tags --exact-match HEAD) &&
+release_tag=$(git describe --tags --exact-match --match 'v[0-9]*' HEAD) &&
+  build_name=${release_tag#v} &&
   source_url="https://github.com/morre95/InnerSight/releases/tag/$release_tag"
 ```
 
 For Google Play, build with your release signing configuration.
 
 ```sh
-flutter build appbundle --release --dart-define="INNERSIGHT_SOURCE_URL=${source_url:?set the release URL}"
+flutter build appbundle --release --build-name="${build_name:?set the release tag}" \
+  --dart-define="INNERSIGHT_SOURCE_URL=${source_url:?set the release URL}"
 ```
 
 ### Build for GitHub Pages
@@ -78,12 +89,15 @@ path. For a site served at a domain root, use `/` instead.
 
 ```sh
 flutter build web --base-href /InnerSight/ --no-web-resources-cdn \
+  --build-name="${build_name:?set the release tag}" \
   --dart-define="INNERSIGHT_SOURCE_URL=${source_url:?set the release URL}"
 ```
 
-Open **Advanced** on the home screen and choose **Source and licenses** at the bottom.
-Check that **Get the source code** opens the matching release and **View licenses**
-includes InnerSight's MIT text. The source link defaults to the repository.
+In **Advanced → About**, check that the version matches the tag and the dialog
+says **Release build**. **Get the source code** should open the matching release
+and **View licenses** should include InnerSight's MIT text. Without a matching
+release link, About shows **Development build**. The source link defaults to
+the repository.
 
 GitHub Pages serves the root of the `gh-pages` branch. Publish a clean build
 with the repository's `LICENSE` and an empty `.nojekyll` file at the root.

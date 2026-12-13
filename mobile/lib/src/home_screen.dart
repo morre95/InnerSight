@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:url_launcher/link.dart';
 
+import 'about.dart';
 import 'camera_screen.dart';
 import 'collect_settings.dart';
 import 'collect_settings_fields.dart';
@@ -180,32 +180,6 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
-  void _showSourceAndLicenses() {
-    showAboutDialog(
-      context: context,
-      applicationName: 'InnerSight',
-      applicationLegalese: 'Copyright © 2026 Erik Morén',
-      children: [
-        const Text(
-          'InnerSight and its card recognition model are available under the MIT License.',
-        ),
-        Link(
-          uri: Uri.parse(
-            const String.fromEnvironment(
-              'INNERSIGHT_SOURCE_URL',
-              defaultValue: 'https://github.com/morre95/InnerSight',
-            ),
-          ),
-          target: LinkTarget.blank,
-          builder: (context, followLink) => TextButton(
-            onPressed: followLink,
-            child: const Text('Get the source code'),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -279,8 +253,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (model.data case final cardModel?)
                           ..._buildAdvancedControls(textTheme, cardModel),
                         TextButton(
-                          onPressed: _showSourceAndLicenses,
-                          child: const Text('Source and licenses'),
+                          onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => const InnerSightAboutDialog(),
+                          ),
+                          child: const Text('About'),
                         ),
                       ],
                     ],

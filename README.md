@@ -280,6 +280,7 @@ notice with copies of the code and model. Older releases, including v0.1.5, reta
 their original licenses. Third-party dependencies and assets, including voices,
 retain their own terms.
 
-On the home screen, open **Advanced** and choose **Source and licenses** at the bottom.
+Open **Advanced → About** on the home screen for the running version, source code
+and licenses. Choose **Check for updates** to compare it with the latest release on GitHub.
 See [Release source and model weights](mobile/README.md#release-source-and-model-weights)
 for how to distribute the source and model files for a particular build.
