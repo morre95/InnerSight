@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/link.dart';
 
 import 'camera_screen.dart';
 import 'collect_settings.dart';
@@ -236,6 +237,35 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: _buildStartControls(textTheme, model),
                   ),
+                ),
+                TextButton(
+                  onPressed: () => showAboutDialog(
+                    context: context,
+                    applicationName: 'InnerSight',
+                    applicationLegalese: 'Copyright © 2026 Erik Morén',
+                    children: [
+                      const Text(
+                        'InnerSight is licensed under the GNU Affero General '
+                        'Public License, version 3 only (AGPL-3.0-only). '
+                        'It includes a fine-tuned Ultralytics YOLO26n card detector.',
+                      ),
+                      Link(
+                        uri: Uri.parse(
+                          const String.fromEnvironment(
+                            'INNERSIGHT_SOURCE_URL',
+                            defaultValue:
+                                'https://github.com/morre95/InnerSight/releases/tag/v0.1.5',
+                          ),
+                        ),
+                        target: LinkTarget.blank,
+                        builder: (context, followLink) => TextButton(
+                          onPressed: followLink,
+                          child: const Text('Get the source code'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  child: const Text('Source and licenses'),
                 ),
               ],
             ),

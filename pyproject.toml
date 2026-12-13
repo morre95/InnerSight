@@ -3,7 +3,8 @@ name = "innersight"
 version = "0.1.1"
 description = "Recognize UNO cards, rank and color, in images and live video"
 readme = "README.md"
-license = "MIT"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "httpx2>=2.16",
@@ -14,6 +15,9 @@ dependencies = [
     "sounddevice>=0.5.6",
     "ultralytics>=8.4",
 ]
+
+[project.urls]
+Source = "https://github.com/morre95/InnerSight"
 
 [project.scripts]
 innersight = "innersight.cli:main"

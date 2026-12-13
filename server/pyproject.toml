@@ -3,7 +3,8 @@ name = "innersight-inbox"
 version = "0.1.0"
 description = "Receives the training examples that the InnerSight app collects in games"
 readme = "README.md"
-license = "MIT"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
@@ -11,6 +12,9 @@ dependencies = [
     "python-multipart>=0.0.18",
     "uvicorn>=0.32",
 ]
+
+[project.urls]
+Source = "https://github.com/morre95/InnerSight"
 
 [dependency-groups]
 dev = [

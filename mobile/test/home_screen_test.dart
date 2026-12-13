@@ -10,6 +10,7 @@ import 'package:innersight_mobile/src/home_screen.dart';
 import 'package:innersight_mobile/src/recognition.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:url_launcher/link.dart';
 
 class _NeverCalledDetector implements CardDetector {
   @override
@@ -76,6 +77,30 @@ void main() {
   }
 
   group('HomeScreen', () {
+    testWidgets('offers the license and source even when the model fails', (
+      tester,
+    ) async {
+      await openHomeScreen(
+        tester,
+        loadCardModel: () async => throw StateError('no model'),
+      );
+      await tester.tap(find.text('Source and licenses'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('AGPL-3.0-only'), findsOneWidget);
+      expect(
+        tester.widget<Link>(find.byType(Link)).uri.toString(),
+        const String.fromEnvironment(
+          'INNERSIGHT_SOURCE_URL',
+          defaultValue:
+              'https://github.com/morre95/InnerSight/releases/tag/v0.1.5',
+        ),
+      );
+      await tester.tap(find.text('View licenses'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LicensePage), findsOneWidget);
+    });
+
     testWidgets('offers no game while the model is loading', (tester) async {
       final loading = Completer<CardModel>();
 

@@ -12,8 +12,10 @@ from ultralytics import YOLO
 from innersight.announcement import SPOKEN_RANKS
 from innersight.cards import BACK_RANK, RANKS, WILD_RANKS
 
-RELEASE_V010_URL = "https://github.com/morre95/InnerSight/releases/download/v0.1.0/own-cards.pt"
-DEFAULT_WEIGHTS_PATH = Path("weights/own-cards-v0.1.0.pt")
+RELEASE_CHECKPOINT_URL = (
+    "https://github.com/morre95/InnerSight/releases/download/v0.1.5/phone-cards.pt"
+)
+DEFAULT_WEIGHTS_PATH = Path("weights/phone-cards-v0.1.5.pt")
 DEFAULT_OUTPUT_DIR = Path("mobile/assets/models")
 DEFAULT_IMGSZ = 640
 
@@ -25,13 +27,13 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=None,
         help=(
-            "Path to a .pt checkpoint. When omitted, downloads release v0.1.0 into "
+            "Path to a .pt checkpoint. When omitted, downloads the v0.1.5 mobile checkpoint into "
             f"{DEFAULT_WEIGHTS_PATH} if needed."
         ),
     )
     parser.add_argument(
         "--release-url",
-        default=RELEASE_V010_URL,
+        default=RELEASE_CHECKPOINT_URL,
         help="URL used to fetch weights when --weights is omitted.",
     )
     parser.add_argument(

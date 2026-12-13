@@ -13,7 +13,9 @@ dist/
 logs/
 
 # Training data, runs and model weights are large and reproducible
-datasets/
+/datasets/*
+!/datasets/all-cards-both-ways.yaml
+!/datasets/own-and-classic-cards.yaml
 runs/
 *.pt
 mobile/assets/models/*.onnx

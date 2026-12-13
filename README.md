@@ -13,10 +13,16 @@ uv sync
 On Linux, speech also needs the PortAudio system library (`portaudio` on Arch, `libportaudio2`
 on Debian and Ubuntu).
 
+The [v0.1.5 release](https://github.com/morre95/InnerSight/releases/tag/v0.1.5) includes
+the trained detectors. For desktop, place `own-cards.pt` in `weights/`. For Android
+or web, place `own-cards.onnx` in `mobile/assets/models/`. The mobile checkpoint
+used to produce that export is `phone-cards.pt`. Verify downloads with the release's
+`SHA256SUMS`.
+
 ## Record your own cards
 
-No trained weights are included. The detector learns from images of your own deck, recorded with
-your own webcam:
+The source checkout excludes trained weights. To train the detector on your own deck,
+record the cards with your webcam.
 
 ```bash
 uv run innersight capture
@@ -87,10 +93,9 @@ Train the two detectors in the same shell so you can reuse `run_id` when checkin
 the weights. `fliplr=0.0` turns off mirroring, and `degrees=15.0` lets the model see cards held
 at an angle.
 
-The two dataset manifests in the commands below are local files. To recreate them, copy the
-`names` mapping from `datasets/own-cards/data.yaml`. Give each manifest a `train` list of
-`<dataset>-both-ways/train/images` paths and a `val` list of `<dataset>-both-ways/valid/images`
-paths for its datasets.
+The dataset manifests in the commands below list the class names and image directories.
+The full settings from the released training runs are in [training/phone.yaml](training/phone.yaml)
+and [training/desktop.yaml](training/desktop.yaml). The training photographs stay local.
 
 ```bash
 run_id=$(date +%Y%m%d-%H%M%S)
@@ -132,7 +137,7 @@ measuring counts them apart, under "Collected in games": they are cards that the
 that time read wrongly or unsurely, so old weights do badly on them, and new weights should do
 better.
 
-`*.pt` files are ignored by git, so the weights stay on this machine. To try other weights
+`*.pt` files are ignored by git. To try other weights
 without replacing these, add `--weights path/to/best.pt` to the commands below.
 
 The detector does not learn color, so the default color augmentation is fine.
@@ -259,12 +264,8 @@ The current web app is public on GitHub Pages. [Play InnerSight](https://morre95
 
 1. Make sure `mobile/assets/models/own-cards.onnx` exists. If it is missing, follow the
    model export steps under [Train the detector](#train-the-detector).
-2. Build the site from the repository root.
-
-   ```bash
-   cd mobile
-   flutter build web --base-href /InnerSight/ --no-web-resources-cdn
-   ```
+2. Follow the [release build instructions](mobile/README.md#release-source-and-model-weights)
+   to build the site with a link to its matching source and weights.
 
 3. Copy the contents of `mobile/build/web/` to the root of the `gh-pages` branch and keep the
    `.nojekyll` file there. Commit and push that branch to GitHub.
@@ -304,6 +305,14 @@ uv run ruff format --check
 
 ## Licence
 
-InnerSight is MIT licensed. It depends on [Ultralytics](https://github.com/ultralytics/ultralytics),
-which is AGPL-3.0: distributing InnerSight together with it brings AGPL obligations unless you
-hold an Ultralytics enterprise licence.
+Copyright © 2026 Erik Morén. InnerSight is free software licensed under the
+[GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
+You can use, modify, and redistribute it under those terms. It comes without warranty.
+
+The Android and web apps include a fine-tuned [Ultralytics YOLO26n](https://docs.ultralytics.com/models/yolo26/)
+card detector. Its exported ONNX model carries the upstream AGPL-3.0 notice.
+Other third-party software and assets retain their respective licences.
+
+Open **Source and licenses** on the app's home screen for the source link and licence texts.
+See [Release source and model weights](mobile/README.md#release-source-and-model-weights)
+for how to distribute the source and model files for a particular build.

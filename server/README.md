@@ -7,6 +7,10 @@ The app itself stores no pictures.
 It is a project of its own, apart from the `innersight` package, so the server needs FastAPI
 and nothing of the detector.
 
+The inbox is part of InnerSight, copyright © 2026 Erik Morén, and is distributed under
+the [GNU Affero General Public License, version 3 only](LICENSE).
+[Source code](https://github.com/morre95/InnerSight/tree/main/server)
+
 ## Run it on a server
 
 You need a server with Docker and a domain name that points at it. The web app is served over
