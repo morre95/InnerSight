@@ -5,8 +5,8 @@ in the browser. Card recognition runs on the device, and camera frames stay
 there, with one exception that is off unless you turn it on: with "Collect
 misread cards" under Advanced, the frame of a round you choose on the result
 board is sent to the server whose address you entered. The app stores no
-pictures itself. The app downloads the model and loads ONNX Runtime Web from
-jsDelivr.
+pictures itself. Android bundles the model. The browser downloads it from the
+site and loads ONNX Runtime Web from jsDelivr.
 
 Choose **Guide me through my first card** on the home screen for a spoken
 walkthrough. Start with a few colored UNO number cards. The guide helps you
@@ -20,17 +20,20 @@ remembers this choice. During an Android game, the icon at the top shows which
 camera is active. Touch and hold the play area to switch cameras or end the
 session. Choose **Keep playing** to dismiss the controls.
 
+A gray outline means the app recognized the number or symbol but couldn't
+tell the color. The confidence slider only affects the number or symbol.
+If yellow looks green or the outline stays gray, try lighting the front of
+the card evenly. Tilt it slightly to move glare off the white print in the
+middle, which the app uses to judge the lighting.
+
 ## Run in a browser
 
-Android and web share the same model. To run the released version, download
-[`own-cards.onnx`](https://github.com/morre95/InnerSight/releases/download/v0.1.5/own-cards.onnx)
-into `mobile/assets/models/`, then run `flutter run -d chrome` from `mobile/`.
-To use your own checkpoint, follow [Train the detector](../README.md#train-the-detector)
-and export it from the repository root.
+Android, web and desktop all read one card at a time with the same network.
+Place `card.onnx` and its matching `model_config.json` in `mobile/assets/models/`.
+Use the files from the same release or [train the detector](../README.md#train-the-detector).
+Run the app from `mobile/`.
 
 ```sh
-uv run --group export python scripts/export_mobile_model.py --weights weights/phone-cards.pt
-cd mobile
 flutter run -d chrome
 ```
 
@@ -43,20 +46,16 @@ The export uses Pocket TTS and `ffmpeg`. It also runs a Dart helper in
 
 ## Release source and model weights
 
-For each public Android or web build, create a public GitHub Release at the tag
-for the exact source you built. The tag supplies the Flutter and Python source,
-build files, and [model training and export instructions](../README.md#train-the-detector).
-Attach the following model files from the same build to the release.
+InnerSight and its new card model use the [MIT License](LICENSE). Keep the
+copyright and license text with distributed copies, including standalone weights.
+Third-party packages and assets keep their own terms. See the bundled
+[ONNX Runtime license](assets/licenses/onnxruntime.txt) and
+[speech credits](assets/licenses/speech.txt).
 
-- `weights/phone-cards.pt`, the fine-tuned checkpoint used for the export.
-- `mobile/assets/models/own-cards.onnx`, the model delivered to players.
-- The training configuration for that checkpoint, including the dataset manifest
-  with class names and the training arguments. Use relative dataset paths.
-
-The matching `mobile/assets/models/model_config.json` belongs in the tagged source.
-For a release that also distributes the desktop detector, include its matching
-`weights/own-cards.pt` and training configuration. Keep personal camera frames,
-upload tokens, and signing keys private.
+For a reproducible build, attach `card.onnx`, `model_config.json`, checksums
+and the license to the matching release. The training checkpoint `card.pt` is
+optional. Use a fresh build directory and verify the bundle contains only the
+new detector. Keep camera frames, upload tokens and signing keys private.
 
 From `mobile/` in the tagged checkout, set the source link before building.
 For forks, use the public release URL of your own repository.
@@ -82,13 +81,16 @@ flutter build web --base-href /InnerSight/ --no-web-resources-cdn \
   --dart-define="INNERSIGHT_SOURCE_URL=${source_url:?set the release URL}"
 ```
 
-Open **Source and licenses** on the home screen and check that **Get the source code**
-opens the matching public release and **View licenses** includes InnerSight's AGPL
-text. This version defaults to the v0.1.5 release URL.
+Open **Advanced** on the home screen and choose **Source and licenses** at the bottom.
+Check that **Get the source code** opens the matching release and **View licenses**
+includes InnerSight's MIT text. The source link defaults to the repository.
 
-GitHub Pages serves the root of the `gh-pages` branch. To publish an update,
-commit the contents of `build/web/` to that branch and keep the `.nojekyll`
-file at its root. [Live site](https://morre95.github.io/InnerSight/)
+GitHub Pages serves the root of the `gh-pages` branch. Publish a clean build
+with the repository's `LICENSE` and an empty `.nojekyll` file at the root.
+Keep the [classic deck address](https://morre95.github.io/InnerSight/classic/)
+working with the same app and model as the [main site](https://morre95.github.io/InnerSight/).
+Use `/InnerSight/classic/` as its base path. Check both folders for obsolete
+model files and omit local source maps before publishing.
 
 The build requires the ONNX model, which is ignored by Git in the app source.
 The published site serves the model as a downloadable asset.

@@ -1,4 +1,4 @@
-"""Store labeled frames as a YOLO detection dataset that Ultralytics can train on."""
+"""Store recorded frames with the true rank and box of each card."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -31,7 +31,7 @@ class CardDataset:
         self._directory = directory
 
     def write_config(self) -> None:
-        """Write data.yaml. Its paths are relative, so Ultralytics resolves them from the file."""
+        """Write the class order and paths relative to data.yaml."""
         config = {
             "train": f"{TRAIN_SPLIT}/images",
             "val": f"{VALIDATION_SPLIT}/images",
@@ -119,7 +119,7 @@ def turn_upside_down(
 
 
 def _format_label_line(card: LabeledCard, frame_width: int, frame_height: int) -> str:
-    """YOLO label: class id, then box center and size as fractions of the frame."""
+    """Store the rank index followed by the box center and size as fractions of the frame."""
     box = card.box
     x_center = (box.x1 + box.x2) / 2 / frame_width
     y_center = (box.y1 + box.y2) / 2 / frame_height

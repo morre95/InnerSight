@@ -26,7 +26,7 @@ const List<CardColor> suitColors = [
   CardColor.blue,
 ];
 
-/// Model class metadata exported alongside `own-cards.onnx`.
+/// Model class metadata exported alongside `card.onnx`.
 class ModelConfig {
   ModelConfig({
     required this.inputSize,
@@ -44,7 +44,7 @@ class ModelConfig {
 
   factory ModelConfig.fromJson(Map<String, dynamic> json) {
     return ModelConfig(
-      inputSize: (json['input_size'] as num?)?.toInt() ?? 640,
+      inputSize: (json['input_size'] as num?)?.toInt() ?? 320,
       ranks: List<String>.unmodifiable(
         (json['ranks'] as List<dynamic>).map((item) => item as String),
       ),
@@ -60,7 +60,7 @@ class ModelConfig {
 
   factory ModelConfig.defaults() {
     return ModelConfig(
-      inputSize: 640,
+      inputSize: 320,
       ranks: const [
         '0',
         '1',

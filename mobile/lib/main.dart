@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +6,16 @@ import 'src/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'ONNX Runtime',
+    ], await rootBundle.loadString('assets/licenses/onnxruntime.txt'));
+    if (kIsWeb) {
+      yield LicenseEntryWithLineBreaks(const [
+        'Pocket TTS and Alba voice',
+      ], await rootBundle.loadString('assets/licenses/speech.txt'));
+    }
+  });
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const InnerSightApp());
 }

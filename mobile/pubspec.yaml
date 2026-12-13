@@ -1,5 +1,5 @@
 name: innersight_mobile
-description: "Recognize UNO cards on Android with YOLO ONNX and Flutter TTS."
+description: "Recognize UNO cards on Android and web with InnerSight’s on-device card network."
 publish_to: 'none'
 
 # The following defines the version and build number for your application.
@@ -14,7 +14,7 @@ publish_to: 'none'
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 0.1.6+6
 
 environment:
   sdk: ^3.12.1
@@ -67,7 +67,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/models/own-cards.onnx
+    - assets/licenses/
+    - assets/models/card.onnx
     - assets/models/model_config.json
 
   # To add assets to your application, add an assets section, like this:

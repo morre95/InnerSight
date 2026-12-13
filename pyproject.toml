@@ -1,19 +1,19 @@
 [project]
 name = "innersight"
-version = "0.1.1"
+version = "0.1.6"
 description = "Recognize UNO cards, rank and color, in images and live video"
 readme = "README.md"
-license = "AGPL-3.0-only"
+license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "httpx2>=2.16",
     "numpy>=2.0",
+    "onnxruntime>=1.20",
     "opencv-python>=4.10",
     "pocket-tts>=4.0.1",
     "pyyaml>=6.0",
     "sounddevice>=0.5.6",
-    "ultralytics>=8.4",
 ]
 
 [project.urls]
@@ -24,13 +24,14 @@ innersight = "innersight.cli:main"
 
 [dependency-groups]
 dev = [
+    {include-group = "train"},
     "pytest>=8.0",
     "ruff>=0.8",
 ]
-export = [
+train = [
     "onnx>=1.16,<2.0",
-    "onnxruntime>=1.20",
-    "onnxslim>=0.1.82",
+    "onnxscript>=0.5",
+    "torch>=2.9",
 ]
 
 [build-system]
@@ -39,6 +40,7 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100

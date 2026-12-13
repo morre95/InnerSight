@@ -43,6 +43,7 @@ Uint8List _numberCard(
   int g,
   int b, {
   (double, double, double) light = (1.0, 1.0, 1.0),
+  (double, double, double)? rightLight,
 }) {
   const size = 100;
   final bytes = Uint8List(size * size * 3);
@@ -50,9 +51,10 @@ Uint8List _numberCard(
     for (var x = 0; x < size; x++) {
       final isWhite = x >= 30 && x < 70 && y >= 30 && y < 70;
       final index = (y * size + x) * 3;
-      bytes[index] = ((isWhite ? 255 : r) * light.$1).round();
-      bytes[index + 1] = ((isWhite ? 255 : g) * light.$2).round();
-      bytes[index + 2] = ((isWhite ? 255 : b) * light.$3).round();
+      final tint = x >= size ~/ 2 ? rightLight ?? light : light;
+      bytes[index] = ((isWhite ? 255 : r) * tint.$1).round();
+      bytes[index + 1] = ((isWhite ? 255 : g) * tint.$2).round();
+      bytes[index + 2] = ((isWhite ? 255 : b) * tint.$3).round();
     }
   }
   return bytes;
@@ -84,8 +86,8 @@ void main() {
         final raw = File('assets/models/model_config.json').readAsStringSync();
         final config = ModelConfig.fromJsonString(raw);
 
-        expect(config.inputSize, 640);
-        expect(config.ranks.length, greaterThanOrEqualTo(16));
+        expect(config.inputSize, 320);
+        expect(config.ranks, ModelConfig.defaults().ranks);
         expect(config.ranks.first, '0');
         expect(config.ranks.contains('back'), isTrue);
         expect(config.ranks.every(config.spokenRanks.containsKey), isTrue);
@@ -151,6 +153,59 @@ void main() {
       final card = _numberCard(235, 215, 10, light: _bluishLight);
 
       expect(_colorOf(card), CardColor.yellow);
+    });
+
+    test(
+      'separates yellow and green in warm light with a bright background',
+      () {
+        const warmLight = (0.40, 0.36, 0.296);
+        final yellow = _numberCard(235, 215, 10, light: warmLight);
+        final green = _numberCard(110, 130, 40, light: warmLight);
+        // The top of the detector box includes a strip of bright ceiling.
+        for (final card in [yellow, green]) {
+          card.fillRange(0, 12 * 100 * 3, 255);
+        }
+
+        expect(_colorOf(yellow), CardColor.yellow);
+        expect(_colorOf(green), CardColor.green);
+      },
+    );
+
+    test('reads yellow when one side of the card is in shadow', () {
+      final card = _numberCard(
+        235,
+        215,
+        10,
+        light: (0.40, 0.36, 0.296),
+        rightLight: (0.60, 0.54, 0.444),
+      );
+
+      expect(_colorOf(card), CardColor.yellow);
+    });
+
+    test('can still use a white border when the middle is solid green', () {
+      final card = _solidRgb(100, 100, 110, 130, 40);
+      card.fillRange(0, 10 * 100 * 3, 255);
+      card.fillRange(90 * 100 * 3, card.length, 255);
+
+      expect(_colorOf(card), CardColor.green);
+    });
+
+    test('a warm background cannot give a gray card a color', () {
+      final card = _solidRgb(100, 100, 115, 115, 115);
+      card.setRange(0, 12 * 100 * 3, _solidRgb(100, 12, 255, 213, 135));
+
+      expect(_colorOf(card), CardColor.unknown);
+    });
+
+    test('a bright edge cannot settle a split yellow and green reading', () {
+      const dim = (0.5, 0.5, 0.5);
+      final split = _numberCard(235, 215, 10, light: dim);
+      final green = _numberCard(110, 130, 40, light: dim);
+      split.setRange(50 * 100 * 3, split.length, green, 50 * 100 * 3);
+      split.fillRange(0, 12 * 100 * 3, 255);
+
+      expect(_colorOf(split), CardColor.unknown);
     });
 
     test('reads an olive card that is dark beside its white as green', () {
@@ -496,93 +551,27 @@ void main() {
     });
   });
 
-  group('YOLO [1, 23, 8400] decoding & NMS', () {
-    test('suppresses overlapping same-class boxes and unpads letterbox', () {
-      final config = ModelConfig.defaults();
-      const numAnchors = 8400;
-      final raw = Float32List((4 + config.ranks.length) * numAnchors);
+  test('reads one card in portrait pixels and rejects a weak reading', () {
+    final config = ModelConfig.defaults();
+    final scores = List<double>.filled(config.ranks.length, 0);
+    scores[config.ranks.indexOf('7')] = 0.75;
+    // A 480 × 640 portrait frame fits into 320 × 320 with 40 pixels on each side.
+    List<Detection> read(double threshold) => decodeCardOutput(
+      rawOutput: [140, 150, 50, 80, ...scores],
+      ranks: config.ranks,
+      minConfidence: threshold,
+      letterboxScale: 0.5,
+      padLeft: 40,
+      padTop: 0,
+      imageWidth: 480,
+      imageHeight: 640,
+    );
 
-      void setAnchor({
-        required int anchor,
-        required double cx,
-        required double cy,
-        required double w,
-        required double h,
-        required int classIdx,
-        required double score,
-      }) {
-        raw[anchor] = cx;
-        raw[numAnchors + anchor] = cy;
-        raw[2 * numAnchors + anchor] = w;
-        raw[3 * numAnchors + anchor] = h;
-        raw[(4 + classIdx) * numAnchors + anchor] = score;
-      }
-
-      // Portrait 480x640 letterboxed into 640x640 has scale = 1.0, padLeft = 80, padTop = 0.
-      final sevenIdx = config.ranks.indexOf('7');
-      final skipIdx = config.ranks.indexOf('skip');
-
-      // Primary '7' detection centered at upright (200, 300), size 100x160 -> letterbox cx=280, cy=300
-      setAnchor(
-        anchor: 10,
-        cx: 280,
-        cy: 300,
-        w: 100,
-        h: 160,
-        classIdx: sevenIdx,
-        score: 0.91,
-      );
-      // Overlapping duplicate '7' detection -> should be suppressed by NMS
-      setAnchor(
-        anchor: 11,
-        cx: 282,
-        cy: 302,
-        w: 100,
-        h: 160,
-        classIdx: sevenIdx,
-        score: 0.72,
-      );
-      // Below-threshold noise -> should be ignored
-      setAnchor(
-        anchor: 50,
-        cx: 200,
-        cy: 150,
-        w: 80,
-        h: 120,
-        classIdx: skipIdx,
-        score: 0.30,
-      );
-      // Separate 'skip' card elsewhere -> should be kept
-      setAnchor(
-        anchor: 200,
-        cx: 450,
-        cy: 500,
-        w: 80,
-        h: 120,
-        classIdx: skipIdx,
-        score: 0.84,
-      );
-
-      final detections = decodeYoloOutput(
-        rawOutput: raw,
-        ranks: config.ranks,
-        numAnchors: numAnchors,
-        minConfidence: 0.5,
-        iouThreshold: 0.45,
-        letterboxScale: 1.0,
-        padLeft: 80,
-        padTop: 0,
-        imageWidth: 480,
-        imageHeight: 640,
-      );
-
-      expect(detections.length, 2);
-      expect(detections[0].rank, '7');
-      expect(detections[0].confidence, closeTo(0.91, 1e-5));
-      expect(detections[0].box, const Box(x1: 150, y1: 220, x2: 250, y2: 380));
-      expect(detections[1].rank, 'skip');
-      expect(detections[1].box, const Box(x1: 330, y1: 440, x2: 410, y2: 560));
-    });
+    final card = read(0.75).single;
+    expect(card.rank, '7');
+    expect(card.confidence, 0.75);
+    expect(card.box, const Box(x1: 150, y1: 220, x2: 250, y2: 380));
+    expect(read(0.76), isEmpty);
   });
 
   group('Recognition & Frame preparation', () {

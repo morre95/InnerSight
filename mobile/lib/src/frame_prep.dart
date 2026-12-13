@@ -85,7 +85,7 @@ class PreparedFrame {
 Future<PreparedFrame> prepareCameraFrame(
   CameraImage image, {
   required int sensorOrientation,
-  int inputSize = 640,
+  int inputSize = 320,
 }) async {
   final rawFrame = RawCameraFrame.fromCameraImage(image);
   PreparedFrame prepare() => prepareFrameSync(
@@ -101,7 +101,7 @@ Future<PreparedFrame> prepareCameraFrame(
 PreparedFrame prepareFrameSync(
   RawCameraFrame frame, {
   required int sensorOrientation,
-  int inputSize = 640,
+  int inputSize = 320,
 }) {
   final normalizedRotation = ((sensorOrientation % 360) + 360) % 360;
   final swapDimensions = normalizedRotation == 90 || normalizedRotation == 270;

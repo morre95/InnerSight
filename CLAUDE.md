@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 InnerSight recognizes the UNO card held up to a camera and says it aloud. There are two
 implementations of the same pipeline that must be kept in step:
 
-- `src/innersight/` — Python CLI for a desktop webcam (OpenCV window, Ultralytics YOLO, Pocket TTS).
+- `src/innersight/` — Python CLI for a desktop webcam (OpenCV window, ONNX Runtime, Pocket TTS).
 - `mobile/` — Flutter Android app (ONNX Runtime, `flutter_tts`). It is a port of the Python
   logic; several Dart classes are documented as a "direct port" of a named Python class.
 
@@ -26,7 +26,7 @@ uv run ruff format --check
 
 The ruff commands also cover `server/`. Its tests run from there: `cd server && uv run pytest`.
 
-Running the app (needs `weights/own-cards.pt`, which is not in git):
+Running the app (needs `mobile/assets/models/card.onnx`, which is not in git):
 
 ```bash
 uv run innersight camera            # read cards aloud; --mute for no speech
@@ -50,19 +50,16 @@ import; those are known and not caused by your change. Do not run `dart format` 
 `mobile/`: existing files are not formatted with it, so it rewrites files you did not touch.
 Format only the files you edit.
 
-Training and exporting the model:
+Training and exporting the single-card network (see `training/README.md`):
 
 ```bash
-uv run python scripts/add_upside_down_images.py   # datasets/own-cards-both-ways
-uv run yolo detect train data=datasets/own-cards-both-ways/data.yaml model=yolo26s.pt epochs=100 imgsz=640 fliplr=0.0 degrees=15.0
-mkdir -p weights && cp runs/detect/train/weights/best.pt weights/own-cards.pt
-uv run --group export python scripts/export_mobile_model.py --weights weights/own-cards.pt
+uv run python -m training.train --dataset datasets/own-cards --output runs/cards
+uv run python scripts/measure_rank_reading.py --weights runs/cards/card.onnx
 ```
 
-`fliplr=0.0` is deliberate: a mirrored digit is not a real card. Training on the copy with
-every image also turned upside down is deliberate too: without it the detector reads an
-upside-down 9 as a 6. Compare old and new weights with
-`uv run python scripts/measure_rank_reading.py --weights <file>` before replacing them.
+Training starts with random weights. Only guided captures are included by default.
+Keep game and inbox examples opt-in because their boxes come from the detector that
+made the reading. Rotating by half a turn without mirroring helps distinguish 6 from 9.
 
 Measuring the color reading on the recorded dataset (the file names hold the true colors); run
 it before and after any change to `color.py`:
@@ -82,7 +79,7 @@ dart run tool/measure_color_reading.dart
 
 ### Recognition pipeline (both implementations)
 
-1. A **detector** finds each card and reads its **rank**. The YOLO classes are ranks only
+1. A **detector** finds one card and reads its **rank**. Classes are ranks only
    (`RANKS` in `cards.py`), never colors.
 2. **Color** is read separately by HSV hue analysis of the middle of the detection box
    (`color.py` / `color_classifier.dart`). Back and wild ranks skip this and get a fixed color
@@ -112,9 +109,9 @@ Consequences worth knowing:
 
 ### The Python/mobile contract
 
-`scripts/export_mobile_model.py` writes `mobile/assets/models/own-cards.onnx` and
+`python -m training.train` writes `card.onnx` (one box and rank scores) and
 `model_config.json` from the Python constants (`RANKS`, `WILD_RANKS`, `BACK_RANK`,
-`SPOKEN_RANKS`). The app reads ranks and spoken wording from that config, so a change to those
+`SPOKEN_RANKS`). Install both files in `mobile/assets/models/`. The app reads ranks and spoken wording from that config, so a change to those
 constants needs a re-export. `ModelConfig.defaults()` and `defaultSpokenRanks` in
 `mobile/lib/src/cards.dart` are hand-written copies used as fallbacks and in tests; update them
 too. The `.onnx` file is ignored by git, the config is not.

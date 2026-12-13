@@ -1,8 +1,8 @@
 # InnerSight
 
-Recognizes the UNO card you hold up to a webcam and says it aloud. A fine-tuned YOLO detector
-finds the card and reads its rank, HSV color analysis reads its color, and Pocket TTS speaks the
-result.
+Hold up one UNO card at a time. InnerSight finds the card, reads its rank and says it
+aloud. Desktop, Android and web share a small convolutional network trained from scratch.
+Each platform reads the color separately using HSV analysis.
 
 ## Setup
 
@@ -13,11 +13,12 @@ uv sync
 On Linux, speech also needs the PortAudio system library (`portaudio` on Arch, `libportaudio2`
 on Debian and Ubuntu).
 
-The [v0.1.5 release](https://github.com/morre95/InnerSight/releases/tag/v0.1.5) includes
-the trained detectors. For desktop, place `own-cards.pt` in `weights/`. For Android
-or web, place `own-cards.onnx` in `mobile/assets/models/`. The mobile checkpoint
-used to produce that export is `phone-cards.pt`. Verify downloads with the release's
-`SHA256SUMS`.
+[Try the web app](https://morre95.github.io/InnerSight/) or download
+[the v0.1.6 model files](https://github.com/morre95/InnerSight/releases/tag/v0.1.6).
+For local recognition, place `card.onnx` and `model_config.json` together in
+`mobile/assets/models/`. You can also [train the detector](#train-the-detector).
+Recording and reviewing cards work without the model. Versions through v0.1.5
+used a different output format and their weights are incompatible.
 
 ## Record your own cards
 
@@ -49,7 +50,7 @@ selected recording or `S` to resume without replacing it. The final screen also 
 During regular capture, press `S` to skip the rest of a card or `Q` to stop. Running the command
 again continues with the positions that are not recorded yet.
 
-The result is about 1,700 labeled images in `datasets/own-cards`, in the YOLO format. One position
+The result is about 1,700 labeled images in `datasets/own-cards`, with rank and box labels. One position
 of every card is held back for validation. The images show you and your room and stay on this
 machine.
 
@@ -74,73 +75,40 @@ early loses nothing.
 
 ## Train the detector
 
-Run the training commands from the repository root. Desktop uses `own-cards`, `classic-cards`
-and `classic-cards-2`. Android and web share a smaller detector trained on those three datasets
-plus `phone-cards`.
-
-Generate the upright and upside-down copies after recording or re-capturing images. Training on
-both orientations helps the detector use the underline to tell a 6 from a 9. Each image and its
-rotated copy stay in the same split.
+From the repository root, start with the original recordings. The training command
+reads only the `train` split. The last position of each card stays in `valid`.
+Images stay local. The network learns where a card is and how to read its rank
+from a crop. It also learns to reject empty frames. During training, cards turn
+through 180 degrees and tilt slightly. Mirroring would make the digits unrealistic.
 
 ```bash
-for dataset in own-cards phone-cards classic-cards classic-cards-2; do
-  uv run python scripts/add_upside_down_images.py \
-    --dataset "datasets/$dataset" --output "datasets/$dataset-both-ways"
-done
+uv run python -m training.train --dataset datasets/own-cards --output runs/cards
+uv run python scripts/measure_rank_reading.py --dataset datasets/own-cards \
+  --weights runs/cards/card.onnx
 ```
 
-Train the two detectors in the same shell so you can reuse `run_id` when checking and copying
-the weights. `fliplr=0.0` turns off mirroring, and `degrees=15.0` lets the model see cards held
-at an angle.
+Repeat `--dataset` for additional cameras or decks. For the [reference
+run](training/README.md), use all five recording directories. The command keeps
+the resized recordings in memory, uses CUDA when available and otherwise runs
+on CPU. Use a smaller `--batch-size` if needed.
 
-The dataset manifests in the commands below list the class names and image directories.
-The full settings from the released training runs are in [training/phone.yaml](training/phone.yaml)
-and [training/desktop.yaml](training/desktop.yaml). The training photographs stay local.
+The output directory contains the training checkpoint `card.pt`, a standalone
+`card.onnx` for all three platforms and `model_config.json` with the input size,
+rank order and spoken names. Compare the candidate with your current model on
+the same validation frames. The measurement script counts upright and upside-down
+ranks, empty frames and collected examples separately. Try different rooms,
+lighting and distances with the live camera before publishing.
 
 ```bash
-run_id=$(date +%Y%m%d-%H%M%S)
-
-uv run yolo detect train data=datasets/own-and-classic-cards.yaml model=yolo26s.pt \
-  epochs=100 imgsz=640 fliplr=0.0 degrees=15.0 project="$PWD/runs/detect" name="desktop-$run_id"
-
-uv run yolo detect train data=datasets/all-cards-both-ways.yaml model=yolo26n.pt \
-  epochs=100 imgsz=640 fliplr=0.0 degrees=15.0 project="$PWD/runs/detect" name="phone-$run_id"
+uv run innersight camera --weights runs/cards/card.onnx
+cp runs/cards/card.onnx runs/cards/model_config.json mobile/assets/models/
 ```
 
-If you started with just `own-cards`, generate its rotated copy with
-`uv run python scripts/add_upside_down_images.py` and use `data=datasets/own-cards-both-ways/data.yaml`
-in the desktop command.
-
-Before replacing weights, use the validation images to compare the current checkpoint with the
-candidate. Pass each original dataset to `--dataset`. The script reads both orientations.
-
-```bash
-uv run python scripts/measure_rank_reading.py --dataset datasets/classic-cards-2 \
-  --weights weights/own-cards.pt
-uv run python scripts/measure_rank_reading.py --dataset datasets/classic-cards-2 \
-  --weights "runs/detect/desktop-$run_id/weights/best.pt"
-```
-
-When you are happy with the checkpoints, install the desktop weights and export the shared
-Android and web model to `mobile/assets/models/own-cards.onnx`. Rebuild the app for each target
-to include the new model.
-
-```bash
-mkdir -p weights &&
-  cp "runs/detect/desktop-$run_id/weights/best.pt" weights/own-cards.pt &&
-  cp "runs/detect/phone-$run_id/weights/best.pt" weights/phone-cards.pt &&
-  uv run --group export python scripts/export_mobile_model.py --weights weights/phone-cards.pt
-```
-
-The images collected in games with `--collect` are trained on like the recorded ones. The
-measuring counts them apart, under "Collected in games": they are cards that the weights of
-that time read wrongly or unsurely, so old weights do badly on them, and new weights should do
-better.
-
-`*.pt` files are ignored by git. To try other weights
-without replacing these, add `--weights path/to/best.pt` to the commands below.
-
-The detector does not learn color, so the default color augmentation is fine.
+Rebuild the Flutter app after installing the pair. Keep other runs in their own
+directories. By default training uses only guided recordings. To include reviewed
+examples from games and the inbox, add `--include-collected`. These use boxes from
+the detector that recorded them. Check the boxes and their origin before using
+them in a release.
 
 ## Run
 
@@ -262,8 +230,8 @@ sent with `innersight pull`, as described above.
 
 The current web app is public on GitHub Pages. [Play InnerSight](https://morre95.github.io/InnerSight/)
 
-1. Make sure `mobile/assets/models/own-cards.onnx` exists. If it is missing, follow the
-   model export steps under [Train the detector](#train-the-detector).
+1. Make sure `mobile/assets/models/card.onnx` exists. If it is missing, follow the
+   training steps under [Train the detector](#train-the-detector).
 2. Follow the [release build instructions](mobile/README.md#release-source-and-model-weights)
    to build the site with a link to its matching source and weights.
 
@@ -305,14 +273,12 @@ uv run ruff format --check
 
 ## Licence
 
-Copyright © 2026 Erik Morén. InnerSight is free software licensed under the
-[GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
-You can use, modify, and redistribute it under those terms. It comes without warranty.
+Copyright © 2026 Erik Morén. InnerSight's code and the card network trained here
+are available under the [MIT License](LICENSE). Keep the copyright and license
+notice with copies of the code and model. Older releases, including v0.1.5, retain
+their original licenses. Third-party dependencies and assets, including voices,
+retain their own terms.
 
-The Android and web apps include a fine-tuned [Ultralytics YOLO26n](https://docs.ultralytics.com/models/yolo26/)
-card detector. Its exported ONNX model carries the upstream AGPL-3.0 notice.
-Other third-party software and assets retain their respective licences.
-
-Open **Source and licenses** on the app's home screen for the source link and licence texts.
+On the home screen, open **Advanced** and choose **Source and licenses** at the bottom.
 See [Release source and model weights](mobile/README.md#release-source-and-model-weights)
 for how to distribute the source and model files for a particular build.

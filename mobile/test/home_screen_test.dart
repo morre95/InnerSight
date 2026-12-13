@@ -84,16 +84,16 @@ void main() {
         tester,
         loadCardModel: () async => throw StateError('no model'),
       );
+      await openAdvanced(tester);
       await tester.tap(find.text('Source and licenses'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('AGPL-3.0-only'), findsOneWidget);
+      expect(find.textContaining('MIT License'), findsOneWidget);
       expect(
         tester.widget<Link>(find.byType(Link)).uri.toString(),
         const String.fromEnvironment(
           'INNERSIGHT_SOURCE_URL',
-          defaultValue:
-              'https://github.com/morre95/InnerSight/releases/tag/v0.1.5',
+          defaultValue: 'https://github.com/morre95/InnerSight',
         ),
       );
       await tester.tap(find.text('View licenses'));
@@ -108,6 +108,8 @@ void main() {
 
       expect(find.text('Loading the card model...'), findsOneWidget);
       expect(find.text('Start game'), findsNothing);
+      await openAdvanced(tester);
+      expect(find.text('Source and licenses'), findsOneWidget);
     });
 
     testWidgets(
@@ -181,6 +183,7 @@ void main() {
 
       expect(find.text('Read a card when 50% sure'), findsNothing);
       expect(find.text('Just read cards aloud'), findsNothing);
+      expect(find.text('Source and licenses'), findsNothing);
     });
 
     testWidgets('shows the confidence and reading aloud under Advanced', (
@@ -192,7 +195,12 @@ void main() {
       await tester.pump();
 
       expect(find.text('Read a card when 50% sure'), findsOneWidget);
-      expect(find.text('Just read cards aloud'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Source and licenses')).dy,
+        greaterThan(
+          tester.getBottomLeft(find.text('Just read cards aloud')).dy,
+        ),
+      );
     });
 
     testWidgets('does not say the result of a game unless it is turned on', (
@@ -303,6 +311,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Just read cards aloud'), findsNothing);
+      expect(find.text('Source and licenses'), findsNothing);
     });
   });
 }

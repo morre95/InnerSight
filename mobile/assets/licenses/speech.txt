@@ -1,0 +1,11 @@
+InnerSight's browser announcements were synthesized with Kyutai's Pocket TTS
+using the Alba voice, then encoded as MP3 clips.
+
+Pocket TTS model by Kyutai
+https://huggingface.co/kyutai/pocket-tts
+
+Casual voice recording by Alba MacKenna
+https://huggingface.co/kyutai/tts-voices/blob/main/alba-mackenna/casual.wav
+
+The model and source recording use Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/

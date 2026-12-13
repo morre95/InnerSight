@@ -14,7 +14,7 @@ const double minColoredFraction = 0.05;
 const double minDominantShare = 0.6;
 
 /// The white of the card is taken from the brightest pixels: in each color
-/// channel, the level that this share of the box stays below.
+/// channel, the level that this share of the sampled region stays below.
 const double whitePercentile = 0.9;
 
 /// The phone camera shows a yellow card and a green card in nearly the same
@@ -82,31 +82,44 @@ CardColor classifyCardColor({
     centerY2 = y2;
   }
 
-  final totalPixels = (centerX2 - centerX1) * (centerY2 - centerY1);
-  if (totalPixels <= 0) {
-    return CardColor.unknown;
-  }
+  final center = Box(x1: centerX1, y1: centerY1, x2: centerX2, y2: centerY2);
+  // The white print in the middle shares the light on the colored ink. A
+  // bright ceiling at the edge of the box can make yellow look dark green.
+  final color = _readCenter(rgbBytes, imageWidth, center, whiteFrom: center);
+  if (color != null) return color;
 
+  // A solid patch without white print can lose its color during balancing.
+  // Only then try the white border. A split vote stays unknown.
+  final card = Box(x1: x1, y1: y1, x2: x2, y2: y2);
+  if (card == center) return CardColor.unknown;
+  return _readCenter(rgbBytes, imageWidth, center, whiteFrom: card) ??
+      CardColor.unknown;
+}
+
+/// Returns null only when the white reference may be solid colored ink.
+CardColor? _readCenter(
+  Uint8List rgbBytes,
+  int imageWidth,
+  Box center, {
+  required Box whiteFrom,
+}) {
+  final totalPixels = center.width * center.height;
   var coloredPixels = 0;
   var redCount = 0;
   var yellowCount = 0;
   var greenCount = 0;
   var blueCount = 0;
 
-  final (redGain, greenGain, blueGain, whiteLevel) = _whiteBalance(
-    rgbBytes,
-    imageWidth,
-    x1: x1,
-    y1: y1,
-    x2: x2,
-    y2: y2,
-  );
-
+  final (red, green, blue) = _estimateWhite(rgbBytes, imageWidth, whiteFrom);
+  final whiteLevel = math.max(red, math.max(green, blue));
+  final redGain = whiteLevel / math.max(red, 1);
+  final greenGain = whiteLevel / math.max(green, 1);
+  final blueGain = whiteLevel / math.max(blue, 1);
   final minColoredValue = minBrightness * whiteLevel;
   final rowStride = imageWidth * 3;
-  for (var y = centerY1; y < centerY2; y++) {
+  for (var y = center.y1; y < center.y2; y++) {
     final rowOffset = y * rowStride;
-    for (var x = centerX1; x < centerX2; x++) {
+    for (var x = center.x1; x < center.x2; x++) {
       final offset = rowOffset + x * 3;
       final (hue, sat, val) = rgbToOpenCvHsv(
         math.min(255, (rgbBytes[offset] * redGain).round()),
@@ -136,7 +149,10 @@ CardColor classifyCardColor({
   }
 
   if (coloredPixels < minColoredFraction * totalPixels) {
-    return CardColor.unknown;
+    // If the reference was already neutral, a different light at the edge
+    // could give a washed-out card a spurious color.
+    final (_, saturation, _) = rgbToOpenCvHsv(red, green, blue);
+    return saturation >= minSaturation ? null : CardColor.unknown;
   }
 
   final counts = <CardColor, int>{
@@ -174,27 +190,14 @@ double _minYellowBrightnessAt(int hue) {
       (minYellowBrightness - minYellowBrightnessNearYellow) * rise;
 }
 
-/// How much to scale red, green and blue to remove the tint of the light, so
-/// that the white of the card becomes white, and the level that white then has.
-///
-/// A card has a white border and a white digit. Scaling every color channel
-/// so that its brightest pixels reach the same level takes away the tint that
-/// the light gives them, and with it the tint it gives the color of the card.
-/// The whole box is used, as the white border lies outside its middle.
-(double, double, double, int) _whiteBalance(
-  Uint8List rgbBytes,
-  int imageWidth, {
-  required int x1,
-  required int y1,
-  required int x2,
-  required int y2,
-}) {
+/// Estimates the RGB of white print in [region] under the current light.
+(int, int, int) _estimateWhite(Uint8List rgbBytes, int imageWidth, Box region) {
   final levelCounts = [
     for (var channel = 0; channel < 3; channel++) List<int>.filled(256, 0),
   ];
-  for (var y = y1; y < y2; y++) {
-    var offset = (y * imageWidth + x1) * 3;
-    for (var x = x1; x < x2; x++) {
+  for (var y = region.y1; y < region.y2; y++) {
+    var offset = (y * imageWidth + region.x1) * 3;
+    for (var x = region.x1; x < region.x2; x++) {
       levelCounts[0][rgbBytes[offset]]++;
       levelCounts[1][rgbBytes[offset + 1]]++;
       levelCounts[2][rgbBytes[offset + 2]]++;
@@ -202,16 +205,12 @@ double _minYellowBrightnessAt(int hue) {
     }
   }
 
-  final pixelsBelowWhite = ((x2 - x1) * (y2 - y1) * whitePercentile).floor();
-  final white = [
-    for (final counts in levelCounts) _levelAbove(counts, pixelsBelowWhite),
-  ];
-  final brightest = white.reduce(math.max);
+  final pixelsBelowWhite = (region.width * region.height * whitePercentile)
+      .floor();
   return (
-    brightest / math.max(white[0], 1),
-    brightest / math.max(white[1], 1),
-    brightest / math.max(white[2], 1),
-    brightest,
+    _levelAbove(levelCounts[0], pixelsBelowWhite),
+    _levelAbove(levelCounts[1], pixelsBelowWhite),
+    _levelAbove(levelCounts[2], pixelsBelowWhite),
   );
 }
 

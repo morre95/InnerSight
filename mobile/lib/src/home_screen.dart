@@ -180,6 +180,32 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
+  void _showSourceAndLicenses() {
+    showAboutDialog(
+      context: context,
+      applicationName: 'InnerSight',
+      applicationLegalese: 'Copyright © 2026 Erik Morén',
+      children: [
+        const Text(
+          'InnerSight and its card recognition model are available under the MIT License.',
+        ),
+        Link(
+          uri: Uri.parse(
+            const String.fromEnvironment(
+              'INNERSIGHT_SOURCE_URL',
+              defaultValue: 'https://github.com/morre95/InnerSight',
+            ),
+          ),
+          target: LinkTarget.blank,
+          builder: (context, followLink) => TextButton(
+            onPressed: followLink,
+            child: const Text('Get the source code'),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -235,37 +261,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   valueListenable: _model,
                   builder: (_, model, _) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _buildStartControls(textTheme, model),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => showAboutDialog(
-                    context: context,
-                    applicationName: 'InnerSight',
-                    applicationLegalese: 'Copyright © 2026 Erik Morén',
                     children: [
-                      const Text(
-                        'InnerSight is licensed under the GNU Affero General '
-                        'Public License, version 3 only (AGPL-3.0-only). '
-                        'It includes a fine-tuned Ultralytics YOLO26n card detector.',
-                      ),
-                      Link(
-                        uri: Uri.parse(
-                          const String.fromEnvironment(
-                            'INNERSIGHT_SOURCE_URL',
-                            defaultValue:
-                                'https://github.com/morre95/InnerSight/releases/tag/v0.1.5',
-                          ),
+                      ..._buildStartControls(textTheme, model),
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: () => setState(() {
+                          _showsAdvanced = !_showsAdvanced;
+                        }),
+                        icon: Icon(
+                          _showsAdvanced
+                              ? Icons.expand_less
+                              : Icons.expand_more,
                         ),
-                        target: LinkTarget.blank,
-                        builder: (context, followLink) => TextButton(
-                          onPressed: followLink,
-                          child: const Text('Get the source code'),
-                        ),
+                        label: const Text('Advanced'),
                       ),
+                      if (_showsAdvanced) ...[
+                        if (model.data case final cardModel?)
+                          ..._buildAdvancedControls(textTheme, cardModel),
+                        TextButton(
+                          onPressed: _showSourceAndLicenses,
+                          child: const Text('Source and licenses'),
+                        ),
+                      ],
                     ],
                   ),
-                  child: const Text('Source and licenses'),
                 ),
               ],
             ),
@@ -289,15 +308,6 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.play_arrow),
           label: const Text('Start game'),
         ),
-        const SizedBox(height: 12),
-        TextButton.icon(
-          onPressed: () => setState(() {
-            _showsAdvanced = !_showsAdvanced;
-          }),
-          icon: Icon(_showsAdvanced ? Icons.expand_less : Icons.expand_more),
-          label: const Text('Advanced'),
-        ),
-        if (_showsAdvanced) ..._buildAdvancedControls(textTheme, cardModel),
       ];
     }
     if (model.hasError) {

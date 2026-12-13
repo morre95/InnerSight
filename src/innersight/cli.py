@@ -21,7 +21,7 @@ from innersight.collection import (
     save_collected,
 )
 from innersight.dataset import CardDataset
-from innersight.detector import YoloCardDetector
+from innersight.detector import DEFAULT_WEIGHTS_FILE, OnnxCardDetector
 from innersight.errors import InboxError, InnerSightError
 from innersight.game import RoundFrame, play_guessing_game
 from innersight.guess_log import GuessLog
@@ -46,7 +46,6 @@ DEFAULT_DATASET_DIR = Path("datasets/own-cards")
 DEFAULT_PULL_DATASET_DIR = Path("datasets/phone-cards")
 DEFAULT_PULL_LIMIT = 50
 PULL_TOKEN_VARIABLE = "INNERSIGHT_PULL_TOKEN"
-DEFAULT_WEIGHTS_FILE = Path("weights/own-cards.pt")
 DEFAULT_CARD_COUNT = 10
 DEFAULT_GUESS_LOG_FILE = Path("logs/guesses.csv")
 
@@ -223,8 +222,8 @@ def _image_output_path(value: str) -> Path:
     return Path(value)
 
 
-def _load_detector(args: argparse.Namespace) -> YoloCardDetector:
-    return YoloCardDetector(args.weights, args.min_confidence)
+def _load_detector(args: argparse.Namespace) -> OnnxCardDetector:
+    return OnnxCardDetector(args.weights, args.min_confidence)
 
 
 def _recognize_image(detector: CardDetector, image_path: Path, output_path: Path | None) -> None:

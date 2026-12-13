@@ -12,11 +12,10 @@ import cv2
 
 from innersight.cards import SUIT_COLORS, CardColor
 from innersight.dataset import TRAIN_SPLIT, VALIDATION_SPLIT
-from innersight.detector import YoloCardDetector
+from innersight.detector import DEFAULT_WEIGHTS_FILE, OnnxCardDetector
 from innersight.recognition import recognize_cards
 
 DEFAULT_DATASET_DIR = Path("datasets/own-cards")
-DEFAULT_WEIGHTS_FILE = Path("weights/own-cards.pt")
 DEFAULT_MIN_CONFIDENCE = 0.5
 NO_CARD = "no card found"
 
@@ -29,7 +28,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def read_colors(image_dir: Path, detector: YoloCardDetector) -> dict[CardColor, Counter[str]]:
+def read_colors(image_dir: Path, detector: OnnxCardDetector) -> dict[CardColor, Counter[str]]:
     """For every true color, how often each color was read in the images of the directory."""
     readings: dict[CardColor, Counter[str]] = {color: Counter() for color in SUIT_COLORS}
     for image_file in sorted(image_dir.glob("*.jpg")):
@@ -57,7 +56,7 @@ def print_readings(split: str, readings: dict[CardColor, Counter[str]]) -> None:
 
 def main() -> None:
     args = parse_args()
-    detector = YoloCardDetector(args.weights, args.min_confidence)
+    detector = OnnxCardDetector(args.weights, args.min_confidence)
     for split in (TRAIN_SPLIT, VALIDATION_SPLIT):
         print_readings(split, read_colors(args.dataset / split / "images", detector))
 
