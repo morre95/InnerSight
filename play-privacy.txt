@@ -1,0 +1,32 @@
+InnerSight privacy policy for Google Play
+Effective 14 December 2026
+
+Erik Morén develops InnerSight. For privacy questions or support, email
+contact@morencv.se.
+
+Camera and gameplay
+
+InnerSight uses the camera when you start a camera activity. It reads the card
+on your device with the recognition model included in the app. It keeps card
+pictures in memory while you play and review your results. Leaving the session
+discards those pictures. The Google Play app does not save camera images to
+your gallery, upload them, or record microphone audio. You can revoke camera
+access in Android Settings.
+
+Settings and speech
+
+InnerSight stores display preferences on your device. You can remove local
+settings by clearing the app's storage in Android Settings. For spoken
+instructions and card names, the app sends the words to your selected Android
+text-to-speech engine. That engine's settings and privacy policy apply if you
+choose a voice that uses an online service.
+
+External links and services
+
+InnerSight does not require an account and does not include ads or analytics.
+The developer receives no camera frames, game results, or usage reports from
+the app. If you choose a source or store link, your device opens GitHub or
+Google Play. Those services handle the visit under their own privacy policies.
+If you email support, the developer uses your address and message to answer
+your request. To request deletion of support correspondence, email the same
+address.
