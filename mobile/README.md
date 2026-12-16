@@ -20,6 +20,15 @@ remembers this choice. During an Android game, the icon at the top shows which
 camera is active. Touch and hold the play area to switch cameras or end the
 session. Choose **Keep playing** to dismiss the controls.
 
+**Color game** on the home screen needs no cards and no camera. Choose how many
+rounds to play, which colors the screen can show, and which shapes, if any, are
+drawn in the middle of it. The voice asks for a color, or for a color and a
+shape, such as "Find blue star". Swipe left or right to change what the whole
+screen shows, and double-tap when you believe it shows what was asked for.
+Swipe up to hear it again. The voice says a number for every screen you swipe
+to, never its color. Touch and hold to end the session. In the browser, use the
+right and left arrow keys, Space and the up arrow key.
+
 Open **Advanced → About** to see the running version, even offline. **Check for
 updates** asks GitHub for the latest stable release and links to it if newer.
 The check runs only when you tap the button. A development build can have the
@@ -46,8 +55,10 @@ Camera access requires browser permission and a secure context such as HTTPS
 or localhost. The game prefers the front camera when the browser identifies it.
 The web app plays bundled voice clips. If the spoken phrases change, regenerate
 the clips from the repository root with `uv run python scripts/export_web_speech.py`.
-The export uses Pocket TTS and `ffmpeg`. It also runs a Dart helper in
-`mobile/` to include the guide's on-screen instructions in the recording.
+The export uses Pocket TTS and `ffmpeg`. It also runs Dart helpers in
+`mobile/` to include the guide's on-screen instructions and the phrases of the
+color game in the recording. A phrase without a clip is said by the browser's
+own voice.
 
 ## Release source and model weights
 

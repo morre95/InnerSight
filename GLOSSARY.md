@@ -35,6 +35,11 @@ A frame from a game, saved as a training example labeled with its true card and 
 read in.
 _Avoid_: Hard example, misread, sample
 
+**Figure**:
+What one screen of the color game shows: a color that fills the screen, with or without a
+shape in the middle. The voice asks for a figure, and the player locks one in.
+_Avoid_: Option, choice, target
+
 **Too close**:
 A card is too close when it is as tall or as wide as the frame, so part of it may be out of
 view.

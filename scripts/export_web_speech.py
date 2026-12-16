@@ -32,16 +32,21 @@ OUTPUT = Path(__file__).resolve().parents[1] / "mobile" / "web" / "speech"
 MAX_CARD_COUNT = 50
 
 
-def phrases() -> list[str]:
-    guide = subprocess.run(
-        ["dart", "tool/first_card_phrases.dart"],
+def app_phrases(tool: str) -> list[str]:
+    """Return what only the app says, as listed by a Dart tool in `mobile/tool/`."""
+    listing = subprocess.run(
+        ["dart", f"tool/{tool}.dart"],
         cwd=OUTPUT.parents[1],
         capture_output=True,
         text=True,
         check=True,
     )
-    if not guide.stdout.strip():
-        raise ValueError("The first-card guide has no speech prompts")
+    if not listing.stdout.strip():
+        raise ValueError(f"{tool} lists no speech prompts")
+    return listing.stdout.splitlines()
+
+
+def phrases() -> list[str]:
     prompts = (
         READY_PHRASE,
         CARD_READY_PHRASE,
@@ -54,7 +59,8 @@ def phrases() -> list[str]:
         CORRECTION_PHRASE,
         TOO_CLOSE_PHRASE,
         SESSION_FINISHED_PHRASE,
-        *guide.stdout.splitlines(),
+        *app_phrases("first_card_phrases"),
+        *app_phrases("color_game_phrases"),
     )
     return sorted(
         {

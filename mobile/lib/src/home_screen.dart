@@ -7,6 +7,7 @@ import 'about.dart';
 import 'camera_screen.dart';
 import 'collect_settings.dart';
 import 'collect_settings_fields.dart';
+import 'color_game_setup_screen.dart';
 import 'detector.dart';
 import 'dim_game_display.dart';
 import 'example_uploader.dart';
@@ -237,6 +238,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ..._buildStartControls(textTheme, model),
+                      const SizedBox(height: 8),
+                      // Needs no card model, so it is offered at once.
+                      OutlinedButton.icon(
+                        onPressed: () => _open(const ColorGameSetupScreen()),
+                        icon: const Icon(Icons.palette_outlined),
+                        label: const Text('Color game'),
+                      ),
                       const SizedBox(height: 12),
                       TextButton.icon(
                         onPressed: () => setState(() {

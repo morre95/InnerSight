@@ -157,6 +157,31 @@ cropped from it, and the whole frame as well (`RoundFrame` in `card_picture.dart
 collecting is turned on, as the web app is public and a frame is far larger than a crop. The
 result board shows the card beside the round. The frames are kept in memory only.
 
+### Color game
+
+The app has a second game, which needs no camera and no card model; the desktop has no port
+of it. A *figure* is what one screen shows: a color that fills it, with or without a shape in
+the middle. `ColorGameSession` (`color_game.dart`) is the whole game as a state machine with an
+injected `say` callback and `Random`, like `GuessingSession`. Every round is played with all
+the figures of the session (`figuresOf` pairs every chosen color with every chosen shape, so
+two figures can share a color). The voice asks for one figure, the player goes through the
+figures on the screen and locks in the one being shown. The figures get a new order for every
+round. Going through them, the voice says only the number of the figure, never its name: the
+player must tell the figure from the screen alone. Locking in says how it went and asks for the
+next figure in one phrase, as a new phrase cuts off the one being spoken.
+
+`ColorGameSetupScreen` chooses the rounds, colors and shapes and is opened from the home
+screen without waiting for the card model. `ColorGameScreen` shows the figure (`FigureView`)
+over the whole screen and draws nothing on top of it; the screen is not dimmed, as its color is
+what the player is to tell. `SwipeSurface` (`swipe_surface.dart`) is the playing surface under
+both games: `GameControls` turns its swipes into answers of the guessing game, the color game
+turns a swipe from right to left into the next figure. The arrow keys of the color game go the
+other way round from its swipes (`onArrowKey`), so the right arrow key goes on.
+
+`tool/color_game_phrases.dart` lists what the color game can say for
+`scripts/export_web_speech.py`. A phrase without a recorded clip is said by the browser's own
+voice.
+
 ### Collecting misread cards
 
 With `game --collect`, `CollectSession` (`collection.py`) goes through the rounds after the

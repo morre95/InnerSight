@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:innersight_mobile/src/cards.dart';
 import 'package:innersight_mobile/src/collect_settings.dart';
+import 'package:innersight_mobile/src/color_game_setup_screen.dart';
 import 'package:innersight_mobile/src/frame_prep.dart';
 import 'package:innersight_mobile/src/home_screen.dart';
 import 'package:innersight_mobile/src/recognition.dart';
@@ -144,6 +145,20 @@ void main() {
         expect(attempts, 2);
       },
     );
+
+    testWidgets('opens the color game without waiting for the card model', (
+      tester,
+    ) async {
+      final loading = Completer<CardModel>();
+      await openHomeScreen(tester, loadCardModel: () => loading.future);
+
+      await tester.ensureVisible(find.text('Color game'));
+      await tester.tap(find.text('Color game'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(ColorGameSetupScreen), findsOneWidget);
+    });
 
     testWidgets('offers a game once the model is loaded', (tester) async {
       await openHomeScreen(tester);

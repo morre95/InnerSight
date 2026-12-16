@@ -29,6 +29,7 @@ class SwipeSurface extends StatefulWidget {
     super.key,
     required this.onSwipe,
     required this.onDoubleTap,
+    this.onArrowKey,
     this.onLongPress,
     this.onRepeatKey,
     this.focusNode,
@@ -36,6 +37,10 @@ class SwipeSurface extends StatefulWidget {
   });
 
   final ValueChanged<SwipeDirection> onSwipe;
+
+  /// Called with the direction of an arrow key. Without it, an arrow key
+  /// counts as a swipe in its direction.
+  final ValueChanged<SwipeDirection>? onArrowKey;
 
   /// Called for a double-tap and for Space.
   final VoidCallback onDoubleTap;
@@ -71,7 +76,7 @@ class _SwipeSurfaceState extends State<SwipeSurface> {
 
     if (event is KeyDownEvent) {
       if (direction != null) {
-        widget.onSwipe(direction);
+        (widget.onArrowKey ?? widget.onSwipe)(direction);
       } else if (isRepeat) {
         widget.onRepeatKey!();
       } else {
