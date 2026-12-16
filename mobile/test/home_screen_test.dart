@@ -78,6 +78,25 @@ void main() {
   }
 
   group('HomeScreen', () {
+    testWidgets('a Play build never reads saved upload settings', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            playBuild: true,
+            loadCardModel: _loadAtOnce,
+            openCollectSettingsStore: () =>
+                fail('Play opened the upload settings'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openAdvanced(tester);
+      expect(find.text('Start game'), findsOneWidget);
+      expect(find.text('Collect misread cards'), findsNothing);
+    });
+
     testWidgets('offers the license and source even when the model fails', (
       tester,
     ) async {

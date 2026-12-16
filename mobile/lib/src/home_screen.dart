@@ -10,6 +10,7 @@ import 'collect_settings_fields.dart';
 import 'color_game_setup_screen.dart';
 import 'detector.dart';
 import 'dim_game_display.dart';
+import 'distribution.dart';
 import 'example_uploader.dart';
 import 'first_card_guide.dart';
 import 'game_display_preference.dart';
@@ -38,6 +39,7 @@ class HomeScreen extends StatefulWidget {
     super.key,
     this.loadCardModel = loadPackedCardModel,
     this.openCollectSettingsStore = PreferencesCollectSettingsStore.new,
+    this.playBuild = isPlayBuild,
   });
 
   /// Loads the model once, when the app starts.
@@ -45,6 +47,7 @@ class HomeScreen extends StatefulWidget {
 
   /// Opens what keeps the collect settings until the app is started again.
   final CollectSettingsStore Function() openCollectSettingsStore;
+  final bool playBuild;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -74,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     unawaited(_loadCardModel());
-    unawaited(_loadCollectSettings());
+    if (!widget.playBuild) unawaited(_loadCollectSettings());
   }
 
   Future<void> _loadCollectSettings() async {
@@ -113,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// collected.
   ExampleUploader? _createUploader() {
     final settings = _collectSettings;
-    if (settings == null || !settings.isReady) return null;
+    if (widget.playBuild || settings == null || !settings.isReady) return null;
     return HttpExampleUploader(
       server: settings.serverUri!,
       token: settings.token.trim(),
@@ -263,7 +266,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         TextButton(
                           onPressed: () => showDialog<void>(
                             context: context,
-                            builder: (_) => const InnerSightAboutDialog(),
+                            builder: (_) => InnerSightAboutDialog(
+                              playBuild: widget.playBuild,
+                            ),
                           ),
                           child: const Text('About'),
                         ),

@@ -196,7 +196,7 @@ card the detector does not see at all starts no round, so it cannot be collected
 
 ### Fetch the cards collected in the app
 
-The app keeps no pictures. When collecting is turned on there, it sends each frame you mark to
+The Google Play app processes camera frames on the device. Web and development builds offer an optional collection setting. When it is turned on, it sends each frame you mark to
 the inbox on your own server ([server/README.md](server/README.md) tells how to run one). Fetch
 them to this computer with the pull token of the inbox:
 
@@ -220,7 +220,7 @@ for the front and twice for the back. Its result board shows
 the same pictures of the cards. To have the voice say the counts, turn on "Say the result when a
 game is finished" under Advanced.
 
-To collect the misread cards in the app, turn on "Collect misread cards" under Advanced and
+To collect misread cards in a web or development build, turn on "Collect misread cards" under Advanced and
 enter the address and the upload token of your inbox ([server/README.md](server/README.md)).
 On the result board, tap a card the model read wrongly, set the true card with the color and
 rank chips, and press Send. The whole camera frame goes to your server and nothing is stored on
@@ -281,6 +281,7 @@ their original licenses. Third-party dependencies and assets, including voices,
 retain their own terms.
 
 Open **Advanced → About** on the home screen for the running version, source code
-and licenses. Choose **Check for updates** to compare it with the latest release on GitHub.
+and licenses. The Google Play build includes the privacy policy and store link.
+The web and development builds offer **Check for updates** through GitHub.
 See [Release source and model weights](mobile/README.md#release-source-and-model-weights)
 for how to distribute the source and model files for a particular build.

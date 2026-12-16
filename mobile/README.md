@@ -2,11 +2,11 @@
 
 The Flutter app recognizes UNO cards and runs the guessing game on Android and
 in the browser. Card recognition runs on the device, and camera frames stay
-there, with one exception that is off unless you turn it on: with "Collect
-misread cards" under Advanced, the frame of a round you choose on the result
-board is sent to the server whose address you entered. The app stores no
-pictures itself. Android bundles the model. The browser downloads it from the
-site and loads ONNX Runtime Web from jsDelivr.
+there in the Google Play app. Web and development builds also offer an optional
+**Collect misread cards** setting under Advanced. With this enabled, you can
+choose a round on the results screen and send its frame to your own server.
+Android bundles the model. The browser downloads it from the site and loads
+ONNX Runtime Web from jsDelivr.
 
 Choose **Guide me through my first card** on the home screen for a spoken
 walkthrough. Start with a few colored UNO number cards. The guide helps you
@@ -29,10 +29,10 @@ Swipe up to hear it again. The voice says a number for every screen you swipe
 to, never its color. Touch and hold to end the session. In the browser, use the
 right and left arrow keys, Space and the up arrow key.
 
-Open **Advanced → About** to see the running version, even offline. **Check for
-updates** asks GitHub for the latest stable release and links to it if newer.
-The check runs only when you tap the button. A development build can have the
-same version number as a release, so About labels it separately.
+Open **Advanced → About** for the version, source code and licenses. The Google
+Play build also includes an offline privacy policy and a link to the Play
+listing. In web and development builds, **Check for updates** asks GitHub for
+the latest stable release when you tap it.
 
 A gray outline means the app recognized the number or symbol but couldn't
 tell the color. The confidence slider only affects the number or symbol.
@@ -86,12 +86,31 @@ release_tag=$(git describe --tags --exact-match --match 'v[0-9]*' HEAD) &&
   source_url="https://github.com/morre95/InnerSight/releases/tag/$release_tag"
 ```
 
-For Google Play, build with your release signing configuration.
+### Build for Google Play
 
-```sh
-flutter build appbundle --release --build-name="${build_name:?set the release tag}" \
-  --dart-define="INNERSIGHT_SOURCE_URL=${source_url:?set the release URL}"
+The package name is `com.innersight.innersight_mobile`. Set up the private
+upload keystore once. Keep the keystore and its passwords together in an
+encrypted backup. Create a local `android/key.properties` file with the
+following fields, using the existing upload key for subsequent releases.
+
+```properties
+storeFile=/absolute/path/to/upload.p12
+storePassword=<keystore password>
+keyAlias=upload
+keyPassword=<upload key password>
 ```
+
+The local properties file and keystore belong outside version control.
+Run `flutter build appbundle --release` from `mobile/` to build the version
+in `pubspec.yaml`. For a tagged release, pass the matching source URL with
+`--dart-define="INNERSIGHT_SOURCE_URL=${source_url:?set the release URL}"`.
+The signed bundle is written to
+`build/app/outputs/bundle/release/app-release.aab`.
+
+The Android release identifies itself as **Google Play build**. It bundles
+the card model and privacy policy and omits the camera-frame upload feature.
+The [store listing and tester instructions](play-store/README.md) include the
+public policy URL and the steps for the first internal test.
 
 ### Build for GitHub Pages
 
@@ -104,7 +123,7 @@ flutter build web --base-href /InnerSight/ --no-web-resources-cdn \
   --dart-define="INNERSIGHT_SOURCE_URL=${source_url:?set the release URL}"
 ```
 
-In **Advanced → About**, check that the version matches the tag and the dialog
+In the web build, open **Advanced → About** and check that the version matches the tag and the dialog
 says **Release build**. **Get the source code** should open the matching release
 and **View licenses** should include InnerSight's MIT text. Without a matching
 release link, About shows **Development build**. The source link defaults to

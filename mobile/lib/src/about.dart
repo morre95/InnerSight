@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:pub_semver/pub_semver.dart';
 import 'package:url_launcher/link.dart';
 
+import 'distribution.dart';
+
 class InnerSightAboutDialog extends StatefulWidget {
   const InnerSightAboutDialog({
     super.key,
@@ -15,11 +17,13 @@ class InnerSightAboutDialog extends StatefulWidget {
       defaultValue: 'https://github.com/morre95/InnerSight',
     ),
     this.createClient = http.Client.new,
+    this.playBuild = isPlayBuild,
   });
 
   final String? buildName;
   final String sourceUrl;
   final http.Client Function() createClient;
+  final bool playBuild;
 
   @override
   State<InnerSightAboutDialog> createState() => _InnerSightAboutDialogState();
@@ -27,6 +31,26 @@ class InnerSightAboutDialog extends StatefulWidget {
 
 class _InnerSightAboutDialogState extends State<InnerSightAboutDialog> {
   Future<({Version running, Version latest})?>? _check;
+
+  Future<void> _showPrivacyPolicy() async {
+    final policy = await DefaultAssetBundle.of(
+      context,
+    ).loadString('web/play-privacy.txt');
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        content: SelectableText(policy),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<({Version running, Version latest})?> _compareRelease(
     String repository,
@@ -67,10 +91,21 @@ class _InnerSightAboutDialogState extends State<InnerSightAboutDialog> {
     final tagged = name != null && source.path.endsWith('/releases/tag/v$name');
     return AboutDialog(
       applicationName: name == null ? 'InnerSight' : 'InnerSight v$name',
-      applicationVersion: tagged ? 'Release build' : 'Development build',
+      applicationVersion: widget.playBuild
+          ? 'Google Play build'
+          : tagged
+          ? 'Release build'
+          : 'Development build',
       applicationLegalese: 'Copyright © 2026 Erik Morén',
       children: [
-        if (source.pathSegments case [
+        if (widget.playBuild)
+          _link(
+            Uri.https('play.google.com', '/store/apps/details', {
+              'id': 'com.innersight.innersight_mobile',
+            }),
+            'View on Google Play',
+          )
+        else if (source.pathSegments case [
           final owner,
           final project,
           ...,
@@ -86,6 +121,11 @@ class _InnerSightAboutDialogState extends State<InnerSightAboutDialog> {
           'InnerSight and its card recognition model are available under the MIT License.',
         ),
         _link(source, 'Get the source code'),
+        if (widget.playBuild)
+          TextButton(
+            onPressed: _showPrivacyPolicy,
+            child: const Text('Privacy policy'),
+          ),
       ],
     );
   }

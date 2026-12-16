@@ -70,6 +70,7 @@ flutter:
 
   assets:
     - assets/licenses/
+    - web/play-privacy.txt
     - assets/models/card.onnx
     - assets/models/model_config.json
 

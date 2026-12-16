@@ -33,6 +33,33 @@ Future<void> _check(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    'Play builds offer the store listing and offline privacy policy',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: InnerSightAboutDialog(
+            playBuild: true,
+            buildName: '0.1.8',
+            createClient: () => fail('Play must not request GitHub updates'),
+          ),
+        ),
+      );
+      expect(find.text('Google Play build'), findsOneWidget);
+      expect(find.text('Check for updates'), findsNothing);
+      final link = tester.widget<Link>(
+        find.widgetWithText(Link, 'View on Google Play'),
+      );
+      expect(
+        link.uri?.queryParameters['id'],
+        'com.innersight.innersight_mobile',
+      );
+      await tester.tap(find.text('Privacy policy'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('contact@morencv.se'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'only checks GitHub when asked and identifies a matching release',
     (tester) async {
       final requests = <http.Request>[];

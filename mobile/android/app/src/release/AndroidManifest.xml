@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- The Play build runs the bundled model locally and opens links in other apps. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+</manifest>
