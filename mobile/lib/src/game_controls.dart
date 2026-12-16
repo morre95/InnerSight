@@ -1,25 +1,23 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'guessing.dart';
-
-/// A drag shorter than this many logical pixels is not a swipe.
-const double minSwipeDistance = 48;
+import 'swipe_surface.dart';
 
 /// The answer a swipe gives: up both right, left color right, right rank
-/// right, down miss. Returns null when the drag is too short to be a swipe.
-GuessOutcome? swipeOutcome(Offset swipe) {
-  if (swipe.distance < minSwipeDistance) {
-    return null;
-  }
-  if (swipe.dx.abs() > swipe.dy.abs()) {
-    return swipe.dx < 0 ? GuessOutcome.colorRight : GuessOutcome.rankRight;
-  }
-  return swipe.dy < 0 ? GuessOutcome.bothRight : GuessOutcome.miss;
+/// right, down miss.
+GuessOutcome swipeOutcome(SwipeDirection direction) {
+  return switch (direction) {
+    SwipeDirection.up => GuessOutcome.bothRight,
+    SwipeDirection.left => GuessOutcome.colorRight,
+    SwipeDirection.right => GuessOutcome.rankRight,
+    SwipeDirection.down => GuessOutcome.miss,
+  };
 }
 
-/// The playing surface shared by the guided first card and a regular game.
-class GameControls extends StatefulWidget {
+/// The playing surface shared by the guided first card and a regular game:
+/// a swipe or an arrow key gives an answer, a double-tap or Space takes the
+/// round one step on.
+class GameControls extends StatelessWidget {
   const GameControls({
     super.key,
     required this.onAnswer,
@@ -38,59 +36,14 @@ class GameControls extends StatefulWidget {
   final Widget child;
 
   @override
-  State<GameControls> createState() => _GameControlsState();
-}
-
-class _GameControlsState extends State<GameControls> {
-  Offset _swipe = Offset.zero;
-
-  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    final outcome = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowUp => GuessOutcome.bothRight,
-      LogicalKeyboardKey.arrowLeft => GuessOutcome.colorRight,
-      LogicalKeyboardKey.arrowRight => GuessOutcome.rankRight,
-      LogicalKeyboardKey.arrowDown => GuessOutcome.miss,
-      _ => null,
-    };
-    final isAdvance = event.logicalKey == LogicalKeyboardKey.space;
-    final isRepeat =
-        widget.onRepeatKey != null &&
-        event.logicalKey == LogicalKeyboardKey.keyR;
-    if (outcome == null && !isAdvance && !isRepeat) {
-      return KeyEventResult.ignored;
-    }
-
-    if (event is KeyDownEvent) {
-      if (outcome != null) {
-        widget.onAnswer(outcome);
-      } else if (isRepeat) {
-        widget.onRepeatKey!();
-      } else {
-        widget.onAdvance();
-      }
-    }
-    // Consume game keys, including repeats, so the browser doesn't scroll.
-    return KeyEventResult.handled;
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Focus(
-      autofocus: true,
-      focusNode: widget.focusNode,
-      onKeyEvent: _onKeyEvent,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onPanStart: (_) => _swipe = Offset.zero,
-        onPanUpdate: (details) => _swipe += details.delta,
-        onPanEnd: (_) {
-          final outcome = swipeOutcome(_swipe);
-          if (outcome != null) widget.onAnswer(outcome);
-        },
-        onDoubleTap: widget.onAdvance,
-        onLongPress: widget.onLongPress,
-        child: widget.child,
-      ),
+    return SwipeSurface(
+      focusNode: focusNode,
+      onSwipe: (direction) => onAnswer(swipeOutcome(direction)),
+      onDoubleTap: onAdvance,
+      onLongPress: onLongPress,
+      onRepeatKey: onRepeatKey,
+      child: child,
     );
   }
 }

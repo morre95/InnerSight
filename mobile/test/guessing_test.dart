@@ -9,6 +9,7 @@ import 'package:innersight_mobile/src/game_controls.dart';
 import 'package:innersight_mobile/src/guessing.dart';
 import 'package:innersight_mobile/src/picture_view.dart';
 import 'package:innersight_mobile/src/result_board.dart';
+import 'package:innersight_mobile/src/swipe_surface.dart';
 
 RecognizedCard _makeCard(
   CardColor color,
@@ -485,19 +486,28 @@ void main() {
 
   group('swipeOutcome', () {
     test('maps each swipe direction to its answer', () {
-      expect(swipeOutcome(const Offset(0, -120)), GuessOutcome.bothRight);
-      expect(swipeOutcome(const Offset(-120, 0)), GuessOutcome.colorRight);
-      expect(swipeOutcome(const Offset(120, 0)), GuessOutcome.rankRight);
-      expect(swipeOutcome(const Offset(0, 120)), GuessOutcome.miss);
+      expect(swipeOutcome(SwipeDirection.up), GuessOutcome.bothRight);
+      expect(swipeOutcome(SwipeDirection.left), GuessOutcome.colorRight);
+      expect(swipeOutcome(SwipeDirection.right), GuessOutcome.rankRight);
+      expect(swipeOutcome(SwipeDirection.down), GuessOutcome.miss);
+    });
+  });
+
+  group('swipeDirection', () {
+    test('tells the direction of a swipe', () {
+      expect(swipeDirection(const Offset(0, -120)), SwipeDirection.up);
+      expect(swipeDirection(const Offset(-120, 0)), SwipeDirection.left);
+      expect(swipeDirection(const Offset(120, 0)), SwipeDirection.right);
+      expect(swipeDirection(const Offset(0, 120)), SwipeDirection.down);
     });
 
     test('goes by the main direction of a slanted swipe', () {
-      expect(swipeOutcome(const Offset(-30, -120)), GuessOutcome.bothRight);
-      expect(swipeOutcome(const Offset(120, 40)), GuessOutcome.rankRight);
+      expect(swipeDirection(const Offset(-30, -120)), SwipeDirection.up);
+      expect(swipeDirection(const Offset(120, 40)), SwipeDirection.right);
     });
 
     test('ignores a drag too short to be a swipe', () {
-      expect(swipeOutcome(const Offset(10, -20)), isNull);
+      expect(swipeDirection(const Offset(10, -20)), isNull);
     });
   });
 
