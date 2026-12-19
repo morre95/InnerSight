@@ -10,12 +10,11 @@ Updated 2026-12-19 after [v0.1.10](https://github.com/morre95/InnerSight/release
   `4417983e55d16c8452677d0bb4efd29ab5e31f10f20e9ba1221b0a1002031f1d`.
   Uploading it in Play Console is done by hand and was still to do when this
   was written. Version 0.1.9 (9) was used on Google Play without a tag.
-- Pages commit `00d2313` still serves the v0.1.8 web build as the
+- Pages commit `7aaea83` serves the privacy policy of 19 December, the text
+  that the app of v0.1.10 carries. The web build was not published again: the
   [main app](https://morre95.github.io/InnerSight/) and
-  [classic app](https://morre95.github.io/InnerSight/classic/), and the
-  privacy policy of 14 December. The app of v0.1.10 carries the policy of
-  19 December, so the public copy is behind until
-  `mobile/web/play-privacy.txt` is published there.
+  [classic app](https://morre95.github.io/InnerSight/classic/) are still the
+  v0.1.8 build of Pages commit `00d2313`.
 - All 566 release tests passed, including 280 desktop and training tests,
   58 server tests and 228 Flutter tests. Run Flutter tests from `mobile/` in a full checkout.
   One test reads [the shared example](server/contract/example.json).
