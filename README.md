@@ -14,7 +14,7 @@ On Linux, speech also needs the PortAudio system library (`portaudio` on Arch, `
 on Debian and Ubuntu).
 
 [Try the web app](https://morre95.github.io/InnerSight/) or download
-[the v0.1.8 model files](https://github.com/morre95/InnerSight/releases/tag/v0.1.8).
+[the v0.1.10 model files](https://github.com/morre95/InnerSight/releases/tag/v0.1.10).
 For local recognition, place `card.onnx` and `model_config.json` together in
 `mobile/assets/models/`. You can also [train the detector](#train-the-detector).
 Recording and reviewing cards work without the model. Versions through v0.1.5
