@@ -1,5 +1,5 @@
 InnerSight privacy policy for Google Play
-Effective 14 December 2026
+Effective 19 December 2026
 
 Erik Morén develops InnerSight. For privacy questions or support, email
 contact@morencv.se.
@@ -15,11 +15,13 @@ access in Android Settings.
 
 Settings and speech
 
-InnerSight stores display preferences on your device. You can remove local
-settings by clearing the app's storage in Android Settings. For spoken
-instructions and card names, the app sends the words to your selected Android
-text-to-speech engine. That engine's settings and privacy policy apply if you
-choose a voice that uses an online service.
+InnerSight stores display preferences on your device. It also remembers there
+whether you have opened the first-card guide or started a card game, to decide
+which button to highlight on the home screen. You can remove both by clearing
+the app's storage in Android Settings. For spoken instructions and card names,
+the app sends the words to your selected Android text-to-speech engine. That
+engine's settings and privacy policy apply if you choose a voice that uses an
+online service.
 
 External links and services
 
