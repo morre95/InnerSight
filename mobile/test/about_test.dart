@@ -33,7 +33,7 @@ Future<void> _check(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'Play builds offer the store listing and offline privacy policy',
+    'Play builds offer rating on the store and the offline privacy policy',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -47,7 +47,7 @@ void main() {
       expect(find.text('Google Play build'), findsOneWidget);
       expect(find.text('Check for updates'), findsNothing);
       final link = tester.widget<Link>(
-        find.widgetWithText(Link, 'View on Google Play'),
+        find.widgetWithText(Link, 'Rate InnerSight on Google Play'),
       );
       expect(
         link.uri?.queryParameters['id'],

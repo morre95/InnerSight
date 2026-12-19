@@ -6,17 +6,29 @@
 InnerSight
 
 **Short description**  
-Guess real cards, then hear their colors and numbers spoken aloud.
+Guess real cards blindfolded, then hear their colors and numbers spoken aloud.
 
 **Full description**
 
-Play a guessing game with a real deck of UNO cards. Draw a card without looking, make your guess, then hold the card toward your phone’s camera. Double-tap to hear what InnerSight recognized. Swipe to record whether you guessed the color, the number, both, or neither.
+InnerSight is a guessing game for a real deck of UNO cards, made to be played blindfolded. Draw a card without looking, make your guess, then hold the card toward your phone’s camera. InnerSight says “Card ready” and keeps the card to itself until you ask. Double-tap to hear its color and number, swipe to record whether you guessed both, the color, the number, or neither, then double-tap again to lock it in.
 
-Start with the spoken first-card guide. It helps you position a familiar card, check the sound, and try one practice guess. When you’re ready, choose how many cards to play. At the end, review your guesses and see the cards from that session.
+A voice speaks every step, so you can play a whole session without looking at the screen. The phone buzzes once when it sees the front of a card and twice when it sees the back. The screen stays black while the camera reads cards, unless you turn that off. At the end, a result board lists your guesses beside pictures of the cards from that session.
 
-InnerSight reads cards on your phone. The recognition model comes with the app, and the camera pictures stay on your device. For offline speech, choose a downloaded voice in Android’s text-to-speech settings.
+Your first card
 
-InnerSight is free and open source. It has no ads, in-app purchases, or account requirement. You’ll need physical cards and a phone with a camera. InnerSight is an independent project with no affiliation with the makers of UNO.
+The spoken first-card guide is the place to start. It helps you position a card you know, check that you can hear the voice, and try one practice guess that isn’t scored. After that, choose how many cards to play, from 1 to 50.
+
+Color game
+
+The color game needs no cards and no camera. The voice asks for a color. Swipe left or right to change the color that fills the screen, and double-tap when you believe it shows the one asked for. The voice tells you whether you were right, and which color you chose if you weren’t. Choose which of nine colors to play with, and add shapes such as a star or a heart if you like.
+
+On your phone
+
+InnerSight reads cards on your phone. The recognition model comes with the app, and the camera pictures stay on your device. For offline speech, choose a downloaded voice in Android’s text-to-speech settings. Under Advanced you can also have InnerSight read cards aloud without a game.
+
+Free and open source
+
+InnerSight has no ads, in-app purchases, or account requirement. You’ll need physical UNO cards and a phone with a camera, and the cards read best in good, even light. InnerSight is an independent project with no affiliation with the makers of UNO.
 
 ## Play Console details
 
@@ -39,7 +51,8 @@ The release requests camera access when the player opens a camera activity. It
 recognizes cards locally. The current session keeps pictures in memory for the
 result board and discards them when the player leaves. The release has no
 internet permission, frame upload, advertising SDK, analytics, or account
-system. Display preferences stay on the device. Spoken instructions and card
+system. Display preferences stay on the device, as does a note of whether the
+player has opened the guide or started a card game. Spoken instructions and card
 names go to the player’s selected Android text-to-speech engine. An online
 voice can use that engine’s own service. Players can open external store or
 source links and can email support separately.
@@ -56,7 +69,8 @@ declarations again when adding an SDK or changing how the app handles data.
 3. Hold a known card still with its face toward the camera. Listen for its name, remove it, then follow the spoken prompts for one unscored guess.
 4. For a scored session, select **Start game** from the home screen. Make a guess, double-tap to hear the recognized card, swipe to rate the guess, and double-tap to confirm. Hold the play area to access the camera and session controls.
 5. The camera preview is covered by default during a scored game. For a visible preview, open **Advanced** and turn off **Hide camera preview during games**.
-6. Find the installed version, source, licenses, and privacy policy under **Advanced → About**.
+6. The color game needs no cards. Select **Color game**, then **Start game**. Swipe left or right to change the color of the screen, and double-tap when it shows the color the voice asked for.
+7. Find the installed version, source, licenses, privacy policy, and the link for rating InnerSight under **Advanced → About**.
 
 ### First internal release
 

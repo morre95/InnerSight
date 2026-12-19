@@ -67,6 +67,34 @@ void main() {
     await tester.pump();
   }
 
+  /// Starts the app again, with what it kept from before.
+  Future<void> restartApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await openHomeScreen(tester);
+  }
+
+  void silenceVoice(WidgetTester tester) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('flutter_tts'),
+      (_) async => null,
+    );
+  }
+
+  Future<void> openAndLeaveGuide(WidgetTester tester) async {
+    silenceVoice(tester);
+    await tester.tap(find.text('Guide me through my first card'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Exit guide'));
+    await tester.pumpAndSettle();
+  }
+
+  /// The button with [label], if it is the highlighted one.
+  Finder highlighted(String label) => find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+  );
+
   Future<void> tapCollectSwitch(WidgetTester tester) async {
     final collectSwitch = find.widgetWithText(
       SwitchListTile,
@@ -138,10 +166,7 @@ void main() {
     testWidgets(
       'can read the guide and retry a failed model load without leaving it',
       (tester) async {
-        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('flutter_tts'),
-          (_) async => null,
-        );
+        silenceVoice(tester);
         final loading = Completer<CardModel>();
         var attempts = 0;
         await openHomeScreen(
@@ -183,6 +208,51 @@ void main() {
       await openHomeScreen(tester);
 
       expect(find.text('Start game'), findsOneWidget);
+    });
+
+    testWidgets('points a new player to the guide', (tester) async {
+      await openHomeScreen(tester);
+
+      expect(highlighted('Guide me through my first card'), findsOneWidget);
+      expect(highlighted('Start game'), findsNothing);
+    });
+
+    testWidgets('points to the game once the guide has been opened', (
+      tester,
+    ) async {
+      await openHomeScreen(tester);
+
+      await openAndLeaveGuide(tester);
+
+      expect(highlighted('Start game'), findsOneWidget);
+      expect(highlighted('Guide me through my first card'), findsNothing);
+    });
+
+    testWidgets('still points to the game when the app is started again', (
+      tester,
+    ) async {
+      await openHomeScreen(tester);
+      await openAndLeaveGuide(tester);
+
+      await restartApp(tester);
+
+      expect(highlighted('Start game'), findsOneWidget);
+      expect(highlighted('Guide me through my first card'), findsNothing);
+    });
+
+    testWidgets('points to the game once a game has been started', (
+      tester,
+    ) async {
+      silenceVoice(tester);
+      await openHomeScreen(tester);
+
+      await tester.tap(find.text('Start game'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await restartApp(tester);
+
+      expect(highlighted('Start game'), findsOneWidget);
+      expect(highlighted('Guide me through my first card'), findsNothing);
     });
 
     testWidgets('offers to try again when the model could not be loaded', (

@@ -103,7 +103,7 @@ class _InnerSightAboutDialogState extends State<InnerSightAboutDialog> {
             Uri.https('play.google.com', '/store/apps/details', {
               'id': 'com.innersight.innersight_mobile',
             }),
-            'View on Google Play',
+            'Rate InnerSight on Google Play',
           )
         else if (source.pathSegments case [
           final owner,

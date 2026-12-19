@@ -15,6 +15,7 @@ import 'example_uploader.dart';
 import 'first_card_guide.dart';
 import 'game_display_preference.dart';
 import 'game_screen.dart';
+import 'new_player_store.dart';
 import 'recognition.dart';
 import 'tts_speaker.dart';
 
@@ -68,6 +69,12 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Null until the settings are read from where they are kept.
   CollectSettings? _collectSettings;
 
+  final _newPlayerStore = NewPlayerStore();
+
+  /// True while the player has yet to open the guide or start a card game.
+  /// The guide is then the highlighted choice, in place of the game.
+  bool _isNewPlayer = false;
+
   /// Loaded once and kept for as long as the app runs, as loading is slow.
   final _model = ValueNotifier<AsyncSnapshot<CardModel>>(
     const AsyncSnapshot.waiting(),
@@ -77,7 +84,37 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     unawaited(_loadCardModel());
+    unawaited(_loadIsNewPlayer());
     if (!widget.playBuild) unawaited(_loadCollectSettings());
+  }
+
+  Future<void> _loadIsNewPlayer() async {
+    bool isNewPlayer;
+    try {
+      isNewPlayer = await _newPlayerStore.isNewPlayer();
+    } catch (error, stack) {
+      // Without an answer, the game stays the highlighted choice.
+      debugPrint('New player load error: $error\n$stack');
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _isNewPlayer = isNewPlayer;
+    });
+  }
+
+  /// Stops pointing to the guide, now and when the app is started again.
+  Future<void> _rememberCardGameTried() async {
+    if (!_isNewPlayer) return;
+    setState(() {
+      _isNewPlayer = false;
+    });
+    try {
+      await _newPlayerStore.rememberCardGameTried();
+    } catch (error, stack) {
+      // The guide is then the highlighted choice once more at the next start.
+      debugPrint('New player save error: $error\n$stack');
+    }
   }
 
   Future<void> _loadCollectSettings() async {
@@ -149,6 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openGuide() async {
+    unawaited(_rememberCardGameTried());
     TtsSpeaker.enableBrowserAudio();
     final route = MaterialPageRoute<bool>(
       builder: (_) => ValueListenableBuilder(
@@ -166,18 +204,21 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted && startGame == true) _startGame(_model.value.requireData);
   }
 
-  void _startGame(CardModel model) => _open(
-    GameScreen(
-      cardCount: _cardCount,
-      detector: model.detector,
-      config: model.config,
-      minConfidence: _minConfidence,
-      speaksResult: _speaksResult,
-      hideCameraPreview: _hideGamePreview.enabled,
-      dimDisplay: _dimDisplay,
-      uploader: _createUploader(),
-    ),
-  );
+  void _startGame(CardModel model) {
+    unawaited(_rememberCardGameTried());
+    _open(
+      GameScreen(
+        cardCount: _cardCount,
+        detector: model.detector,
+        config: model.config,
+        minConfidence: _minConfidence,
+        speaksResult: _speaksResult,
+        hideCameraPreview: _hideGamePreview.enabled,
+        dimDisplay: _dimDisplay,
+        uploader: _createUploader(),
+      ),
+    );
+  }
 
   void _open(Widget screen) {
     TtsSpeaker.enableBrowserAudio();
@@ -229,10 +270,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   }),
                 ),
                 const SizedBox(height: 16),
-                OutlinedButton.icon(
+                _buildPlayButton(
+                  isHighlighted: _isNewPlayer,
                   onPressed: _openGuide,
-                  icon: const Icon(Icons.record_voice_over_outlined),
-                  label: const Text('Guide me through my first card'),
+                  icon: Icons.record_voice_over_outlined,
+                  label: 'Guide me through my first card',
                 ),
                 const SizedBox(height: 8),
                 ValueListenableBuilder(
@@ -284,6 +326,27 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// A button that opens the guide or a game. One of the two is highlighted:
+  /// the guide for a new player, the game for everyone else.
+  Widget _buildPlayButton({
+    required bool isHighlighted,
+    required VoidCallback onPressed,
+    required IconData icon,
+    required String label,
+  }) {
+    return isHighlighted
+        ? FilledButton.icon(
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: Text(label),
+          )
+        : OutlinedButton.icon(
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: Text(label),
+          );
+  }
+
   /// The buttons that open a screen, or what stands in for them while the
   /// model is loading or could not be loaded.
   List<Widget> _buildStartControls(
@@ -293,10 +356,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final cardModel = model.data;
     if (cardModel != null) {
       return [
-        FilledButton.icon(
+        _buildPlayButton(
+          isHighlighted: !_isNewPlayer,
           onPressed: () => _startGame(cardModel),
-          icon: const Icon(Icons.play_arrow),
-          label: const Text('Start game'),
+          icon: Icons.play_arrow,
+          label: 'Start game',
         ),
       ];
     }

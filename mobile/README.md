@@ -9,7 +9,8 @@ Android bundles the model. The browser downloads it from the site and loads
 ONNX Runtime Web from jsDelivr.
 
 Choose **Guide me through my first card** on the home screen for a spoken
-walkthrough. Start with a few colored UNO number cards. The guide helps you
+walkthrough. It is the highlighted button until you have opened it or started a
+card game. Start with a few colored UNO number cards. The guide helps you
 check the camera and sound with a known card, then try one unscored guess.
 To repeat a practice instruction, hold the screen in the Android app or press
 **R** in the browser. **Start game** uses the card count and settings chosen on
@@ -30,9 +31,9 @@ to, never its color. Touch and hold to end the session. In the browser, use the
 right and left arrow keys, Space and the up arrow key.
 
 Open **Advanced → About** for the version, source code and licenses. The Google
-Play build also includes an offline privacy policy and a link to the Play
-listing. In web and development builds, **Check for updates** asks GitHub for
-the latest stable release when you tap it.
+Play build also includes an offline privacy policy and a link for rating
+InnerSight on Google Play. In web and development builds, **Check for updates**
+asks GitHub for the latest stable release when you tap it.
 
 A gray outline means the app recognized the number or symbol but couldn't
 tell the color. The confidence slider only affects the number or symbol.
