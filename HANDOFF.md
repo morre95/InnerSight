@@ -1,24 +1,32 @@
 # InnerSight handoff
 
-Updated 2026-12-16 after [v0.1.8](https://github.com/morre95/InnerSight/releases/tag/v0.1.8).
+Updated 2026-12-19 after [v0.1.10](https://github.com/morre95/InnerSight/releases/tag/v0.1.10).
 
 ## Release status
 
-- Source tag `v0.1.8` points to `9ea715e`. Pages commit `00d2313` serves the
+- Source tag `v0.1.10` points to `21cd833`. It is the source of Google Play
+  version 0.1.10 (10), and the release notes say so. The signed bundle was
+  built from the tag with the link to the release. Its SHA-256 is
+  `4417983e55d16c8452677d0bb4efd29ab5e31f10f20e9ba1221b0a1002031f1d`.
+  Uploading it in Play Console is done by hand and was still to do when this
+  was written. Version 0.1.9 (9) was used on Google Play without a tag.
+- Pages commit `00d2313` still serves the v0.1.8 web build as the
   [main app](https://morre95.github.io/InnerSight/) and
-  [classic app](https://morre95.github.io/InnerSight/classic/). Both served the
-  v0.1.8 build at release, with the Tilt model of v0.1.7 unchanged. No
-  deployment work is pending.
-- All 560 release tests passed, including 280 desktop and training tests,
-  58 server tests and 222 Flutter tests. Run Flutter tests from `mobile/` in a full checkout.
+  [classic app](https://morre95.github.io/InnerSight/classic/), and the
+  privacy policy of 14 December. The app of v0.1.10 carries the policy of
+  19 December, so the public copy is behind until
+  `mobile/web/play-privacy.txt` is published there.
+- All 566 release tests passed, including 280 desktop and training tests,
+  58 server tests and 228 Flutter tests. Run Flutter tests from `mobile/` in a full checkout.
   One test reads [the shared example](server/contract/example.json).
-- The release adds the color game. Tests cover its session, controls and
-  screens, and every phrase it can say has a recorded clip for the browser.
-  At release only the home screen had been loaded in a browser. The game had
-  not been played on a phone or in a browser, and the new clips had not been
-  listened to.
-- No Android build was part of v0.1.8. The v0.1.7 APK passed signature and
-  model checks locally. Installation of that build on a phone is unconfirmed.
+- The release points new players to the first-card guide and gives the
+  Google Play app a link for rating it. Widget tests cover both. Neither was
+  tried on a phone, and the bundle was not installed on one.
+- On this computer `flutter build appbundle --release` ends with "failed to
+  strip debug symbols" after the bundle is written. The check that fails
+  lists the bundle with the SDK's `apkanalyzer`, which cannot locate the
+  build tools; why is not known. The bundle of v0.1.10 was checked directly
+  instead: version, signature, debug symbol files, model files and policy.
   Keep debug-signed APKs private.
 
 ## Continuing the work
